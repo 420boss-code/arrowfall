@@ -227,6 +227,18 @@ On the start menu, **AI factions** turns an offline match into a war between two
 | Time fighting from cover | 66% | 0% |
 | Bandages used per battle | 10.7 | 2.6 |
 
+**Tournament** (`--tournament`, 20 battles for each of the 10 pairings; row faction's wins against the column faction):
+
+| | Claude | ChatGPT | Grok | Copilot | DeepSeek | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Claude** | – | 12 | 20 | 20 | 15 | 84% |
+| **ChatGPT** | 8 | – | 19 | 20 | 20 | 84% |
+| **Grok** | 0 | 1 | – | 14 | 6 | 26% |
+| **Copilot** | 0 | 0 | 6 | – | 6 | 15% |
+| **DeepSeek** | 5 | 0 | 14 | 14 | – | 41% |
+
+Each copy loses to its parent: DeepSeek to Claude 5–15, and Grok and Copilot to ChatGPT 1–19 and 0–20. The gimmicks shape the rest. DeepSeek's camouflage beats both rushing copies, while Grok's rage edges Copilot's healing. Styles carry over from the parents: DeepSeek fights from cover 75% of the time at a median 29 m, and Grok gets 54% of its kills with the knife and never bandages. Copilot squads stay closest together, and DeepSeek wastes the fewest arrows (24 per arrow kill).
+
 Balance history: equal builds with no bonuses ended 51–49. Strengthening Claude and loosening ChatGPT's aim made it 80–20, and ChatGPT's extra bonuses brought it back to 49–51. Moving to the clan tree gave Claude about 60%, and Swarm Armour went from 18% to 20% to centre it again. The raw numbers of the last run go to `faction-battles.json`.
 
 ## Friends
