@@ -87,6 +87,14 @@ export class Archer {
     const { perk, ...cos } = clean;
     this.cos = cos;
   }
+
+  // Faction bonuses for AI bots (never taken from the network): multiplies/adds onto the mods.
+  applyBonuses(list) {
+    for (const b of list || []) for (const [k, v] of Object.entries(b.mods)) {
+      if (k === 'quiver' || k === 'bandages' || k === 'regenDelay') this.mods[k] = (this.mods[k] || 0) + v;
+      else this.mods[k] = (this.mods[k] ?? 1) * v;
+    }
+  }
   get eyeHeight() { return this.bandaging ? 1.0 : this.crouching ? 1.1 : 1.62; }
   get height() { return this.crouching || this.bandaging ? A.crouchHeight : A.height; }
 

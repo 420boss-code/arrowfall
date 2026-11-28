@@ -158,7 +158,7 @@ export class AIManager {
       const doc = factions ? doctrineFor(factions[team]) : null;
       const tdiff = AIManager.teamDiff(diff, doc);
       // a faction's bots carry its skill-tree build
-      if (doc) for (const m of members) m.setLoadout({ skills: doc.skills });
+      if (doc) for (const m of members) { m.setLoadout({ skills: doc.skills }); m.applyBonuses(doc.bonuses); }
       let idx = 0;
       for (let i = 0; i < members.length; i += AIC.squadSize) {
         const group = members.slice(i, i + AIC.squadSize);

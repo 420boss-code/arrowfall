@@ -170,44 +170,45 @@ Skills stack with your marketplace perk. Like the marketplace, the tree is saved
 
 ## AI factions: Claude vs ChatGPT
 
-On the start menu, **AI factions** turns an offline match into a war between two AI factions, each with its own doctrine, colours and skill build. You fight on whichever side you choose. Both builds cost 15 points, so neither wins on stats.
+On the start menu, **AI factions** turns an offline match into a war between two AI factions. Each has its own doctrine, colours, skill build and faction bonuses, and you fight on whichever side you choose. **Claude is the stronger faction**: a bigger build, sharper aim and better bonuses. ChatGPT makes up for wild archery with speed and the knife.
 
 - **Claude – patient marksmen** (amber):
-  - always works round through the forest and never crosses the open field;
-  - starts every fight from cover, crouched, and keeps enemies 26–55 m away, giving ground if they close in;
-  - only looses at full draw (every arrow a critical hit) and focuses the squad's fire on one target;
-  - bandages early, below 75 HP, and retreats when badly hurt.
-  - Build: the full Marksman branch, and Survivalist up to its tier 3.
+  - **Movement:** always works round through the forest and never crosses the open field.
+  - **Fighting:** starts every fight from cover, crouched, and keeps enemies 26–55 m away, giving ground if they close in.
+  - **Shooting:** only looses at full draw and focuses the squad's fire on one target.
+  - **Healing:** bandages early, below 75 HP, and retreats when badly hurt.
+  - **Build (20 points):** all of Marksman and Survivalist, plus Light Feet and Second Breath.
+  - **Bonuses:** *Measured Aim* (arrows +10% damage, 25% less scatter) and *Steady Nerves* (8% less damage taken).
 - **ChatGPT – relentless swarm** (jade):
-  - sprints straight across the field with squads fanning out into a pincer, and starts hunting after 12 seconds;
-  - never takes cover and closes to under 14 m, strafing all the time;
-  - snaps off quick partial draws and charges in with the knife from 18 m;
-  - barely bandages and never retreats.
-  - Build: the full Skirmisher branch, plus Steady Draw, Eagle Eye, Practised Release, Tough Hide and Field Dressing.
+  - **Movement:** sprints straight across the field with squads fanning out into a pincer, and starts hunting after 12 seconds.
+  - **Fighting:** never takes cover and closes to under 14 m, strafing all the time.
+  - **Shooting:** snaps off quick partial draws, and charges in with the knife from 18 m.
+  - **Healing:** barely bandages and never retreats.
+  - **Aim:** almost twice as loose as the difficulty's usual aim.
+  - **Build (17 points):** all of Skirmisher, Steady Draw, Eagle Eye, Practised Release, Tough Hide, Field Dressing and Quick Recovery.
+  - **Bonuses:** *Overclocked* (6% faster) and *Blade Rush* (knife +20% damage), with a drawback, *Spray and Pray* (arrows scatter 60% more).
 
 ### 100 simulated battles
 
-`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. The last run of 100 battles:
+`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. The latest run of 100 battles, with Claude strengthened:
 
 | | Claude | ChatGPT |
 | --- | ---: | ---: |
-| Battles won | 51 | 49 |
-| Kills per battle | 16.1 | 15.0 |
-| Arrows loosed per battle | 215 | 1,001 |
-| Average draw when loosing | 100% | 74% |
-| Shots at full draw (critical) | 100% | 15% |
-| Accuracy (hits per arrow) | 33% | 11% |
-| Arrows per arrow kill | 14 | 112 |
-| Median distance of a kill | 31.6 m | 3.6 m |
-| Kills with the knife | 5% | 40% |
-| Time in the open field | 11% | 43% |
-| Time crouched | 29% | 0% |
-| Time sprinting | 2% | 15% |
-| Time fighting from cover | 66% | 0% |
-| Ground covered (m per archer-minute) | 102 | 147 |
-| Bandages used per battle | 12.0 | 3.1 |
+| Battles won | 80 | 20 |
+| Kills per battle | 18.9 | 11.4 |
+| Survivors when the battle ends | 8.6 | 1.1 |
+| Arrows loosed per battle | 174 | 827 |
+| Shots at full draw (critical) | 99% | 16% |
+| Accuracy (hits per arrow) | 40% | 11% |
+| Arrows per arrow kill | 10 | 173 |
+| Median distance of a kill | 30.0 m | 1.7 m |
+| Kills with the knife | 6% | 58% |
+| Time in the open field | 9% | 47% |
+| Time fighting from cover | 67% | 0% |
+| Time crouched / sprinting | 26% / 2% | 0% / 15% |
+| Bandages used per battle | 9.1 | 3.1 |
 
-Battles averaged 183 seconds; none ran out of time and none was drawn. A first run had ChatGPT winning 64–36. Claude's aim was then sharpened (aim error 0.6 → 0.5 of the difficulty's) and its reactions quickened (1.25 → 1.0 of the difficulty's), which evened the results without changing either style. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
+Battles averaged 160 seconds; none ran out of time and none was drawn. With both factions on equal 15-point builds and no bonuses, an earlier run ended 51–49. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
 
 ## Friends
 

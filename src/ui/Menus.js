@@ -50,7 +50,8 @@ export class Menus {
     const facNote = () => {
       const v = $('optFactions').value;
       $('optFactionNote').innerHTML = v === 'off' ? '' : this.offlineLayout.isFfa ? 'Factions need teams: pick a team layout.'
-        : `<b style="color:#d9773f">Claude</b> – ${DOCTRINES.claude.motto}<br><b style="color:#1fa37a">ChatGPT</b> – ${DOCTRINES.chatgpt.motto}`;
+        : ['claude', 'chatgpt'].map((id) => { const d = DOCTRINES[id];
+          return `<b style="color:#${d.colour.toString(16).padStart(6, '0')}">${d.name}</b> – ${d.motto}<br><small>${d.bonuses.map((b) => `${b.name}: ${b.desc}`).join(' · ')}</small>`; }).join('<br>');
     };
     $('optFactions').addEventListener('change', facNote);
     this.offlineLayout.onChange = (v) => { lockModeForFfa($('optMode'), v.type === 'ffa'); facNote(); };
