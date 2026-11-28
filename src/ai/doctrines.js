@@ -1,8 +1,9 @@
 // AI factions: two doctrines with very different ways of fighting. Each adjusts the difficulty's
 // numbers and switches behaviours in the squad planner and the bot state machine. Each gives its
 // bots a skill-tree build and faction bonuses (traits) layered on top of the skills.
-// Claude is the stronger faction: a bigger build (20 points to 17) and sharper aim; ChatGPT's
-// archers are fast and deadly with the knife but scatter their arrows badly.
+// Claude has the bigger build (20 points to 17) and much better archery; ChatGPT's archers scatter
+// their arrows badly but are fast, tough and deadly with the knife. Tuned so that 100 simulated
+// battles come out about even (49–51 in two separate runs).
 export const DOCTRINES = {
   claude: {
     name: 'Claude',
@@ -43,8 +44,9 @@ export const DOCTRINES = {
     skills: ['k_feet', 'k_lungs', 'k_quiver', 'k_blade', 'k_cap', 'm_draw1', 'm_speed', 'm_draw2', 's_tough', 's_medic', 's_regen'],
     bonuses: [
       { name: 'Overclocked', desc: 'Moves 6% faster.', mods: { speed: 1.06 } },
-      { name: 'Blade Rush', desc: 'Knife deals 20% more damage.', mods: { knifeDmg: 1.2 } },
-      { name: 'Spray and Pray', desc: 'Drawback: arrows scatter 60% more.', mods: { spread: 1.6 } },
+      { name: 'Blade Rush', desc: 'Knife deals 35% more damage.', mods: { knifeDmg: 1.35 } },
+      { name: 'Swarm Armour', desc: 'Takes 18% less damage.', mods: { dmgTaken: 0.82 } },
+      { name: 'Spray and Pray', desc: 'Drawback: arrows scatter 40% more.', mods: { spread: 1.4 } },
     ],
   },
 };

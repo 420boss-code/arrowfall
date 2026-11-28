@@ -170,7 +170,7 @@ Skills stack with your marketplace perk. Like the marketplace, the tree is saved
 
 ## AI factions: Claude vs ChatGPT
 
-On the start menu, **AI factions** turns an offline match into a war between two AI factions. Each has its own doctrine, colours, skill build and faction bonuses, and you fight on whichever side you choose. **Claude is the stronger faction**: a bigger build, sharper aim and better bonuses. ChatGPT makes up for wild archery with speed and the knife.
+On the start menu, **AI factions** turns an offline match into a war between two AI factions. Each has its own doctrine, colours, skill build and faction bonuses, and you fight on whichever side you choose. Claude has the bigger build and far better archery. ChatGPT makes up for wild arrows with speed, toughness and the knife. The two are balanced to win about equally.
 
 - **Claude – patient marksmen** (amber):
   - **Movement:** always works round through the forest and never crosses the open field.
@@ -186,29 +186,29 @@ On the start menu, **AI factions** turns an offline match into a war between two
   - **Healing:** barely bandages and never retreats.
   - **Aim:** almost twice as loose as the difficulty's usual aim.
   - **Build (17 points):** all of Skirmisher, Steady Draw, Eagle Eye, Practised Release, Tough Hide, Field Dressing and Quick Recovery.
-  - **Bonuses:** *Overclocked* (6% faster) and *Blade Rush* (knife +20% damage), with a drawback, *Spray and Pray* (arrows scatter 60% more).
+  - **Bonuses:** *Overclocked* (6% faster), *Blade Rush* (knife +35% damage) and *Swarm Armour* (18% less damage taken), with a drawback, *Spray and Pray* (arrows scatter 40% more).
 
 ### 100 simulated battles
 
-`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. The latest run of 100 battles, with Claude strengthened:
+`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. With the current balance, two separate runs of 100 battles both ended **49–51**. The first run:
 
 | | Claude | ChatGPT |
 | --- | ---: | ---: |
-| Battles won | 80 | 20 |
-| Kills per battle | 18.9 | 11.4 |
-| Survivors when the battle ends | 8.6 | 1.1 |
-| Arrows loosed per battle | 174 | 827 |
-| Shots at full draw (critical) | 99% | 16% |
-| Accuracy (hits per arrow) | 40% | 11% |
-| Arrows per arrow kill | 10 | 173 |
-| Median distance of a kill | 30.0 m | 1.7 m |
-| Kills with the knife | 6% | 58% |
-| Time in the open field | 9% | 47% |
-| Time fighting from cover | 67% | 0% |
-| Time crouched / sprinting | 26% / 2% | 0% / 15% |
-| Bandages used per battle | 9.1 | 3.1 |
+| Battles won | 49 | 51 |
+| Kills per battle | 15.5 | 15.4 |
+| Survivors when the battle ends | 4.6 | 4.5 |
+| Arrows loosed per battle | 183 | 995 |
+| Shots at full draw (critical) | 100% | 15% |
+| Accuracy (hits per arrow) | 41% | 12% |
+| Arrows per arrow kill | 12 | 157 |
+| Median distance of a kill | 29.4 m | 1.7 m |
+| Kills with the knife | 4% | 59% |
+| Time in the open field | 9% | 42% |
+| Time fighting from cover | 65% | 0% |
+| Time crouched / sprinting | 26% / 2% | 0% / 14% |
+| Bandages used per battle | 8.7 | 2.5 |
 
-Battles averaged 160 seconds; none ran out of time and none was drawn. With both factions on equal 15-point builds and no bonuses, an earlier run ended 51–49. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
+Battles averaged 173 seconds; none ran out of time and none was drawn. Balance history: equal 15-point builds with no bonuses ended 51–49. Strengthening Claude and loosening ChatGPT's aim made it 80–20. Giving ChatGPT more knife damage and Swarm Armour, and less scatter, brought it back to 49–51. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
 
 ## Friends
 
