@@ -41,6 +41,7 @@ export class Market {
     this.wallet.earned = (this.wallet.earned || 0) + n;
     this.matchEarned += n;
     this.save();
+    if (this.game.skillTree) this.game.skillTree.addXp(n); // the same deeds earn XP for the skill tree
     this._toast(n, why);
     this._badge();
   }

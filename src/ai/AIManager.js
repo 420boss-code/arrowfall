@@ -2,13 +2,16 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { AIController } from './AIController.js';
+import { doctrineFor } from './doctrines.js';
 
 const AIC = CONFIG.ai;
 const FR = CONFIG.map.fieldRadius;
 
 class Squad {
-  constructor(team, members, index, aggression, mode) {
+  constructor(team, members, index, aggression, mode, doctrine = null) {
     this.team = team;
+    this.doctrine = doctrine;
+    this.focus = null;          // focus-fire target shared by the squad (Claude)
     this.members = members;
     this.index = index;
     this.side = team === 'red' ? -1 : 1;
@@ -45,8 +48,23 @@ class Squad {
       this.holdAtEnd = true;
       return;
     }
+    const d = this.doctrine;
+    if (d && d.route === 'swarm') {
+      // ChatGPT: no waiting at the treeline – sprint straight across, squads fanning out into a pincer
+      const wing = (this.index % 3) - 1; // −1, 0, +1
+      const z = wing * (14 + Math.random() * 8);
+      wps.push({ x: s * 25, z: z * 0.6, cross: true });
+      wps.push({ x: -s * 10, z: z * 1.3, cross: true });
+      wps.push({ x: -s * (FR + 14), z: z * 1.6 + (Math.random() - 0.5) * 10, cross: true });
+      wps.push({ x: -s * 90, z: z * 0.8 });
+      wps.push({ x: -s * 118, z: (Math.random() - 0.5) * 30 });
+      this.waypoints = wps;
+      this.holdAtEnd = false;
+      return;
+    }
     // cautious squads skirt round the field in the forest; bold ones cross in a group
-    const cross = Math.random() < aggression * 0.6;
+    // (Claude never crosses the open field)
+    const cross = !(d && d.route === 'forest') && Math.random() < aggression * 0.6;
     if (cross) {
       const z = (Math.random() - 0.5) * 30;
       wps.push({ x: s * (FR + 9), z, regroup: true });
@@ -94,7 +112,8 @@ class Squad {
         if (e) this.waypoints.push({ x: e.pos.x, z: e.pos.z }), this.wpIndex++;
       }
     }
-    this.hurry = time > 100;
+    this.hurry = this.doctrine && this.doctrine.sprint === 'always' ? true : this.doctrine && this.doctrine.sprint === 'rarely' ? false : time > 100;
+    if (this.focus && !this.focus.alive) this.focus = null;
   }
 }
 
@@ -107,9 +126,23 @@ export class AIManager {
     this.thinksThisFrame = 0;
   }
 
-  setup(teams, difficultyName, mode) {
+  // A team's difficulty, reshaped by its faction doctrine (if any).
+  static teamDiff(base, d) {
+    if (!d) return base;
+    return {
+      ...base,
+      aimError: base.aimError * d.diff.aimError,
+      reaction: base.reaction * d.diff.reaction,
+      aggression: d.diff.aggression,
+      leadSkill: Math.min(1.2, base.leadSkill * d.diff.leadSkill),
+      drawTarget: d.diff.drawTarget,
+    };
+  }
+
+  setup(teams, difficultyName, mode, factions = null) {
     const diff = AIC.difficulties[difficultyName];
     this.diff = diff;
+    this.factions = factions;
     this.bots = [];
     this.squads = [];
     for (const team of ['red', 'blue']) for (const a of teams[team]) a.ai = null;
@@ -122,19 +155,24 @@ export class AIManager {
         members.forEach((m, k) => { const sq = new Squad(team, [m], k, diff.aggression, 'ffa'); this.squads.push(sq); this.bots.push(new AIController(this.game, m, sq, diff)); });
         continue;
       }
+      const doc = factions ? doctrineFor(factions[team]) : null;
+      const tdiff = AIManager.teamDiff(diff, doc);
+      // a faction's bots carry its skill-tree build
+      if (doc) for (const m of members) m.setLoadout({ skills: doc.skills });
       let idx = 0;
       for (let i = 0; i < members.length; i += AIC.squadSize) {
         const group = members.slice(i, i + AIC.squadSize);
-        const sq = new Squad(team, group, idx++, diff.aggression, mode);
+        const sq = new Squad(team, group, idx++, tdiff.aggression, mode, doc);
         this.squads.push(sq);
-        for (const m of group) this.bots.push(new AIController(this.game, m, sq, diff));
+        for (const m of group) this.bots.push(new AIController(this.game, m, sq, tdiff));
       }
     }
   }
 
   newRound(mode) {
     for (const sq of this.squads) {
-      sq.plan(this.diff.aggression, this.mode === 'ffa' ? 'ffa' : mode);
+      sq.plan(sq.doctrine ? sq.doctrine.diff.aggression : this.diff.aggression, this.mode === 'ffa' ? 'ffa' : mode);
+      sq.focus = null;
       sq.lastKnown = null; sq.regrouping = false; sq.alertUntil = 0;
     }
     for (const b of this.bots) b.reset();
@@ -151,7 +189,7 @@ export class AIManager {
       const b = this.bots[(this.cursor + k) % n];
       if (b.archer.alive && !b.archer.remote && time >= b.nextThink) {
         b.think();
-        b.nextThink = time + this.diff.thinkInterval * (0.85 + Math.random() * 0.3);
+        b.nextThink = time + b.diff.thinkInterval * (0.85 + Math.random() * 0.3);
         budget--;
         this.thinksThisFrame++;
       }

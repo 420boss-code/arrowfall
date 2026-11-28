@@ -3,11 +3,12 @@ import { NetClient } from '../net/NetClient.js';
 import { escapeHtml } from '../core/utils.js';
 import { LayoutPicker } from './LayoutPicker.js';
 import { buildSettingsPanel, resetSettings } from './Settings.js';
+import { DOCTRINES } from '../ai/doctrines.js';
 
 const $ = (id) => document.getElementById(id);
 const MODE_NAMES = { tdm: 'Team Deathmatch', kotf: 'King of the Field' };
 const DIFF_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const OVERLAYS = ['startMenu', 'serverMenu', 'pauseMenu', 'roundMenu', 'loading', 'adminMenu', 'settingsMenu', 'friendsMenu', 'marketMenu'];
+const OVERLAYS = ['startMenu', 'serverMenu', 'pauseMenu', 'roundMenu', 'loading', 'adminMenu', 'settingsMenu', 'friendsMenu', 'marketMenu', 'skillMenu'];
 const FRIENDS_KEY = 'arrowfall-friends';
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return null; }
@@ -37,17 +38,31 @@ export class Menus {
     $('btnStart').addEventListener('click', () => {
       store('arrowfall-layout', this.offlineLayout.preset);
       const opts = { mode: $('optMode').value, difficulty: $('optDiff').value, friendlyFire: $('optFF').checked, layout: this.offlineLayout.value };
+      // AI factions: you fight on Blue, for whichever side you chose
+      const fac = $('optFactions').value;
+      if (fac !== 'off') opts.factions = fac === 'claude' ? { blue: 'claude', red: 'chatgpt' } : { blue: 'chatgpt', red: 'claude' };
       this._syncPause(opts);
       if (game.settings.fullscreen) this._fullscreen();
       this.currentRoom = null;
       this.hideAll();
       game.startMatch(opts);
     });
+    const facNote = () => {
+      const v = $('optFactions').value;
+      $('optFactionNote').innerHTML = v === 'off' ? '' : this.offlineLayout.isFfa ? 'Factions need teams: pick a team layout.'
+        : `<b style="color:#d9773f">Claude</b> – ${DOCTRINES.claude.motto}<br><b style="color:#1fa37a">ChatGPT</b> – ${DOCTRINES.chatgpt.motto}`;
+    };
+    $('optFactions').addEventListener('change', facNote);
+    this.offlineLayout.onChange = (v) => { lockModeForFfa($('optMode'), v.type === 'ffa'); facNote(); };
     $('btnOnline').addEventListener('click', () => this.showServers());
     $('btnSettings').addEventListener('click', () => this.showSettings('startMenu'));
     $('btnFriends').addEventListener('click', () => this.showFriends('startMenu'));
     $('btnMarket').addEventListener('click', () => { $('mkStatus').textContent = ''; game.market.render(); this._openPanel('marketMenu', 'startMenu'); });
     $('mkBack').addEventListener('click', () => this.closePanel('marketMenu'));
+    $('btnSkills').addEventListener('click', () => { $('skStatus').textContent = ''; game.skillTree.render(); this._openPanel('skillMenu', 'startMenu'); });
+    $('skBack').addEventListener('click', () => this.closePanel('skillMenu'));
+    $('skRespec').addEventListener('click', () => { game.skillTree.respec(); game.skillTree.render(); $('skStatus').textContent = 'All points refunded – spend them again as you like.'; });
+    game.skillTree.badge();
     game.market._badge();
 
     // ---- online menu
@@ -495,7 +510,7 @@ export class Menus {
     try {
       const faction = $('playerFaction').value;
       store('arrowfall-faction', faction);
-      const welcome = await net.connect(roomId, name, faction || null, this.game.market ? this.game.market.loadout() : null, withPlayer);
+      const welcome = await net.connect(roomId, name, faction || null, this.game.kit(), withPlayer);
       this.currentRoom = welcome.room;
       this.showInvite(); // an invite to the game you just joined is no longer needed
       this._syncPause({ friendlyFire: welcome.match && welcome.match.ff });

@@ -57,6 +57,7 @@ export class AIController {
     this.archer = archer;
     this.squad = squad;
     this.diff = diff;
+    this.doc = squad.doctrine || null;   // AI faction doctrine (Claude / ChatGPT), or null
     archer.ai = this;
     this.offset = new THREE.Vector2((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
     this.reset();
@@ -90,7 +91,7 @@ export class AIController {
     this.sidestepDir = 1;
     this.strafe = 0;
     this.strafeTimer = 0;
-    this.patrolTime = 3 + Math.random() * 6 + (1 - this.diff.aggression) * 10;
+    this.patrolTime = this.doc ? this.doc.holdTime + Math.random() * 3 : 3 + Math.random() * 6 + (1 - this.diff.aggression) * 10;
     this.holdCrouch = false;
   }
 
@@ -151,8 +152,12 @@ export class AIController {
     const a = this.archer;
     const enemies = this.game.enemiesOf(a);
     let best = null, bestD = Infinity, checks = 0;
-    // keep current target if still visible (cheap, stable)
-    if (this.target && this.target.alive && this._canSee(this.target)) {
+    // focus fire (Claude): everyone in the squad shoots the squad's chosen target if they can see it
+    const focus = this.doc && this.doc.focusFire ? this.squad.focus : null;
+    if (focus && focus.alive && focus !== this.target && this._canSee(focus)) {
+      best = focus; bestD = focus.pos.distanceTo(a.pos);
+    } else if (this.target && this.target.alive && this._canSee(this.target)) {
+      // keep current target if still visible (cheap, stable)
       best = this.target; bestD = this.target.pos.distanceTo(a.pos);
     } else {
       // sort a few nearest candidates by distance, LOS-test at most 3
@@ -183,6 +188,7 @@ export class AIController {
       this.lastKnown.copy(best.pos);
       this.hasLastKnown = true;
       this.squad.report(best, now);
+      if (this.doc && this.doc.focusFire && (!this.squad.focus || !this.squad.focus.alive)) this.squad.focus = best;
       this.game.reportSighting(a.team, best);
     } else {
       this.targetVisible = false;
@@ -197,7 +203,7 @@ export class AIController {
     if (!a.alive) return;
     const now = this.game.time;
     const seen = this._perceive();
-    const lowHp = a.hp <= AIC.retreatHp;
+    const lowHp = a.hp <= (this.doc ? this.doc.retreatHp : AIC.retreatHp);
 
     // out of arrows → scavenge or retreat
     if (a.arrows <= 0 && this.state !== S.SCAVENGE) {
@@ -209,7 +215,7 @@ export class AIController {
 
     // hunting: once a round drags on, bots hear roughly where the nearest enemy is (sooner in small games)
     const g = this.game;
-    const huntAfter = g.activeCount() <= 20 ? 40 : 120;
+    const huntAfter = this.doc ? (this.doc.route === 'swarm' ? 12 : 90) : g.activeCount() <= 20 ? 40 : 120;
     if (!seen && g.roundTime > huntAfter && (this.state === S.ADVANCE || this.state === S.HOLD || this.state === S.PATROL) && now - (this.lastHuntAt ?? -99) > 6) {
       this.lastHuntAt = now;
       let best = null, bd = Infinity;
@@ -229,10 +235,10 @@ export class AIController {
       else { this.moveTarget.copy(a.pos); return; }
     }
     const quiet = !seen && now - this.lastSeen > 2.5;
-    if (quiet && a.hp < 55 && a.bandages > 0 && a.onGround && this.state !== S.SCAVENGE) {
+    if (quiet && a.hp < (this.doc ? this.doc.bandageAt : 55) && a.bandages > 0 && a.onGround && this.state !== S.SCAVENGE) {
       if (health.startBandage(a)) { this.moveTarget.copy(a.pos); return; }
     }
-    if (quiet && a.hp < 65 && this.state !== S.HEAL && this.state !== S.SCAVENGE) {
+    if (quiet && a.hp < (this.doc ? this.doc.herbAt : 65) && this.state !== S.HEAL && this.state !== S.SCAVENGE) {
       const herb = health.nearestHerb(a.pos, 35);
       if (herb) { this.herb = herb; this.setState(S.HEAL); }
     }
@@ -307,7 +313,7 @@ export class AIController {
         if (seen) { this._enterCoverOrEngage(); break; }
         a.crouching = true;
         this.moveTarget.copy(a.pos);
-        if (this.stateTime > 4 + (1 - this.diff.aggression) * 6) { a.crouching = false; this.setState(S.ADVANCE); }
+        if (this.stateTime > (this.doc ? this.doc.holdTime : 4 + (1 - this.diff.aggression) * 6)) { a.crouching = false; this.setState(S.ADVANCE); }
         break;
       }
       case S.RETREAT: {
@@ -355,8 +361,10 @@ export class AIController {
     const threat = this.target ? this.target.pos : this.lastKnown;
     const inForest = this.game.terrain.forestFactor(a.pos.x, a.pos.z) > 0.6;
     const caution = 1 - this.diff.aggression * 0.6;
-    if (inForest || forceCover || Math.random() < caution) {
-      let c = this.game.forest.findCover(a.pos, threat, inForest ? 10 : 16);
+    const policy = this.doc ? this.doc.cover : null;
+    if (policy === 'never' && !forceCover) { this.cover = null; this.setState(S.ENGAGE); return; }
+    if (policy === 'always' || inForest || forceCover || Math.random() < caution) {
+      let c = this.game.forest.findCover(a.pos, threat, policy === 'always' ? 22 : inForest ? 10 : 16);
       if (c && this.game.mode === 'kotf') {
         const zr = CONFIG.rules.kotfZoneRadius;
         const meIn = a.pos.x * a.pos.x + a.pos.z * a.pos.z < zr * zr;
@@ -379,6 +387,11 @@ export class AIController {
     this.wantSprint = false;
     // pick desired draw: farther targets need fuller draws
     this.desiredDraw = d < 9 ? 0.55 : d < 18 ? lerp(0.75, 1, this.diff.drawTarget) : (this.diff.drawTarget >= 0.75 ? 1 : 0.85);
+    if (this.doc) {
+      // Claude only looses at full draw; ChatGPT snaps off quick shots
+      this.desiredDraw = this.doc.draw === 'full' ? (d < 6 ? 0.8 : 1) : d < 9 ? 0.4 : d < 25 ? 0.55 + Math.random() * 0.1 : 0.75;
+      if (this._doctrineRange(tgt, d)) return;
+    }
     if (this.cover) {
       // peek cycle: hide behind the trunk while drawing, step out to shoot
       const toT = _v.set(tgt.pos.x - this.cover.obstacle.x, 0, tgt.pos.z - this.cover.obstacle.z).normalize();
@@ -410,7 +423,10 @@ export class AIController {
       } else if (d > 50) {
         this.moveTarget.copy(tgt.pos);
         a.crouching = false;
-      } else if (this.diff.aggression > 0.5 && Math.random() < 0.5) {
+      } else if (this.doc && this.doc.crouch) {
+        this.moveTarget.copy(a.pos);
+        a.crouching = true;
+      } else if ((this.doc && !this.doc.crouch) || (this.diff.aggression > 0.5 && Math.random() < 0.5)) {
         this.strafeTimer -= 0.3;
         if (this.strafeTimer <= 0) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeTimer = 1 + Math.random() * 2; }
         const toT = _v.set(tgt.pos.x - a.pos.x, 0, tgt.pos.z - a.pos.z).normalize();
@@ -421,11 +437,38 @@ export class AIController {
         a.crouching = true;
       }
       // seek cover occasionally when exposed in the forest
-      if (this.game.terrain.forestFactor(a.pos.x, a.pos.z) > 0.6 && this.stateTime > 2 && Math.random() < 0.15) {
+      if (!(this.doc && this.doc.cover === 'never') && this.game.terrain.forestFactor(a.pos.x, a.pos.z) > 0.6 && this.stateTime > 2 && Math.random() < (this.doc && this.doc.cover === 'always' ? 0.5 : 0.15)) {
         const c = this.game.forest.findCover(a.pos, tgt.pos, 8);
         if (c) { this.cover = c; this.setState(S.COVER); }
       }
     }
+  }
+
+  // Doctrine range-keeping. Returns true when it has decided where to move this think.
+  _doctrineRange(tgt, d) {
+    const a = this.archer, [near, far] = this.doc.range;
+    const away = _v.set(a.pos.x - tgt.pos.x, 0, a.pos.z - tgt.pos.z).normalize();
+    if (d < near && this.doc.cover !== 'never') {
+      // too close for a marksman: give ground, then find cover further back
+      this.cover = null;
+      this.moveTarget.set(a.pos.x + away.x * 10, 0, a.pos.z + away.z * 10);
+      a.crouching = false;
+      this.wantSprint = !a.drawing && a.stamina > 20;
+      if (Math.random() < 0.3) {
+        const c = this.game.forest.findCover(_w.set(a.pos.x + away.x * 12, 0, a.pos.z + away.z * 12), tgt.pos, 14);
+        if (c) { this.cover = c; this.setState(S.COVER); }
+      }
+      return true;
+    }
+    if (d > far && this.doc.cover === 'never') {
+      // too far for a swarm: charge, weaving a little
+      const side = Math.sin(this.game.time * 2 + this.archer.idx) * 3;
+      this.moveTarget.set(tgt.pos.x - away.z * side + away.x * (far * 0.5), 0, tgt.pos.z + away.x * side + away.z * (far * 0.5));
+      a.crouching = false;
+      this.wantSprint = !a.drawing && a.stamina > 10;
+      return true;
+    }
+    return false;
   }
 
   _followSquad(advancing) {
@@ -436,6 +479,9 @@ export class AIController {
     this.moveTarget.set(wp.x + this.offset.x, 0, wp.z + this.offset.y);
     const crossing = wp.cross;
     this.wantSprint = advancing && (crossing || sq.hurry) && a.stamina > 25;
+    if (this.doc && this.doc.sprint === 'rarely') this.wantSprint = false;
+    if (this.doc && this.doc.sprint === 'always') this.wantSprint = a.stamina > 10;
+    if (this.doc && this.doc.crouch && !advancing) a.crouching = true;
     a.crouching = false;
     // waiting to regroup before crossing open ground
     if (sq.regrouping && sq.leader() !== a) this.wantSprint = true;
@@ -509,7 +555,9 @@ export class AIController {
   // enemy nearby is charged. Returns true when it has taken over this frame.
   _knife(dt) {
     const a = this.archer;
-    let near = null, nd = K.aiChargeRange;
+    const kd = this.doc ? this.doc.knife : null;
+    const stabRange = kd ? kd.range : K.aiRange;
+    let near = null, nd = kd && kd.charge ? Math.max(kd.chargeRange, K.aiChargeRange) : K.aiChargeRange;
     for (const e of this.game.archers) {
       if (!e.alive || e.active === false || !this.game.isEnemy(a, e)) continue;
       const d = Math.hypot(e.pos.x - a.pos.x, e.pos.z - a.pos.z);
@@ -517,7 +565,7 @@ export class AIController {
     }
     if (!near) return false;
     const want = Math.atan2(-(near.pos.x - a.pos.x), -(near.pos.z - a.pos.z));
-    if (nd < K.aiRange + 0.5) {
+    if (nd < stabRange + 0.5) {
       // close quarters: turn to face, step in, stab when lined up
       a.yaw = approachAngle(a.yaw, want, lerp(5, 9, this.diff.aggression) * dt);
       a.pitch = lerp(a.pitch, 0, clamp(dt * 6, 0, 1));
@@ -526,10 +574,11 @@ export class AIController {
       a.moveDir.set(((near.pos.x - a.pos.x) / nd) * k, ((near.pos.z - a.pos.z) / nd) * k);
       a.sprinting = false;
       const facing = Math.abs(wrapAngle(a.yaw - want)) < 25 * DEG;
-      if (facing && nd < K.aiRange && this.reaction <= 0 && a.stabCooldown <= 0 && a.stabT <= 0) this.game.combat.stab(a);
+      if (facing && nd < stabRange && this.reaction <= 0 && a.stabCooldown <= 0 && a.stabT <= 0) this.game.combat.stab(a);
       return true;
     }
-    if (a.arrows <= 0) {
+    // charge in with the knife: everyone when out of arrows; the swarm whenever an enemy is close
+    if (a.arrows <= 0 || (kd && kd.charge && nd < kd.chargeRange)) {
       a.eyePos(_e); near.eyePos(_t);
       if (this.game.forest.lineOfSight(_e, _t)) {
         this.moveTarget.set(near.pos.x, 0, near.pos.z);
@@ -545,7 +594,7 @@ export class AIController {
   _aim() {
     const a = this.archer, t = this.target;
     a.bowPos(_e);
-    const speed = Combat.speedFor(Math.max(a.drawFrac, this.desiredDraw * 0.9));
+    const speed = Combat.speedFor(Math.max(a.drawFrac, this.desiredDraw * 0.9)) * a.mods.arrowSpeed;
     _t.set(t.pos.x, t.pos.y + t.height * 0.62, t.pos.z);
     let tof = _t.distanceTo(_e) / speed;
     const lead = this.diff.leadSkill;

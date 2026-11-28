@@ -5,7 +5,9 @@ import { mulberry32 } from './utils.js';
 // ---------------------------------------------------------------- perks
 // mods: quiver (+arrows carried and at spawn), bandages (+per life), speed (×), stamina (×),
 // draw (× time to full draw), herb (× herb healing), knifeCd (× knife cooldown), regenDelay (+ seconds)
-export const PERK_DEFAULTS = { quiver: 0, bandages: 0, speed: 1, stamina: 1, draw: 1, herb: 1, knifeCd: 1, regenDelay: 0 };
+export const PERK_DEFAULTS = { quiver: 0, bandages: 0, speed: 1, stamina: 1, draw: 1, herb: 1, knifeCd: 1, regenDelay: 0,
+  // used by the skill tree (skills.js)
+  arrowSpeed: 1, damage: 1, spread: 1, dmgTaken: 1, knifeDmg: 1, drawMove: 1 };
 export const PERKS = {
   deep_quiver: { name: 'Deep Quiver', desc: 'Start every life with 6 more arrows, and carry 6 more.', price: 800, rarity: 'epic', mods: { quiver: 6 } },
   field_medic: { name: 'Field Medic', desc: 'One extra bandage every life (3 instead of 2).', price: 700, rarity: 'rare', mods: { bandages: 1 } },

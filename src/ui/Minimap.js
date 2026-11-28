@@ -83,10 +83,11 @@ export class Minimap {
         continue;
       }
       if (a.team === myTeam) {
-        const c = myTeam === 'blue' ? '90,160,255' : '255,110,90';
+        const fc = g.factions && a.colour !== undefined ? a.colour : null;
+        const c = fc !== null ? `${(fc >> 16) & 255},${(fc >> 8) & 255},${fc & 255}` : myTeam === 'blue' ? '90,160,255' : '255,110,90';
         dot(a.pos.x, a.pos.z, `rgba(${c},${a.alive ? 1 : 0.35})`, a.human ? 1.9 : 1.4);
       } else if (a.alive && g.isSpotted(a, myTeam)) {
-        dot(a.pos.x, a.pos.z, myTeam === 'blue' ? '#ff4a3a' : '#4a8fff', 1.5);
+        dot(a.pos.x, a.pos.z, g.factions && a.colour !== undefined ? `#${a.colour.toString(16).padStart(6, '0')}` : myTeam === 'blue' ? '#ff4a3a' : '#4a8fff', 1.5);
       }
     }
     ctx.restore();

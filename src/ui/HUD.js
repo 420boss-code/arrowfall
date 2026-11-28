@@ -42,7 +42,7 @@ export class HUD {
 
   killFeed(killer, victim, headshot, weapon = 'bow') {
     const div = document.createElement('div');
-    const name = (a) => `<span class="${a.team}${a.isPlayer ? ' you' : ''}">${a.isPlayer ? 'You' : escapeHtml(a.name)}${this.game.isFriend(a) ? ' <span class="heart">♥</span>' : ''}</span>`;
+    const name = (a) => `<span class="${a.team}${a.isPlayer ? ' you' : ''}"${this.game.factions ? ` style="color:${this.game.teamCss(a.team)}"` : ''}>${a.isPlayer ? 'You' : escapeHtml(a.name)}${this.game.isFriend(a) ? ' <span class="heart">♥</span>' : ''}</span>`;
     div.innerHTML = killer && killer !== victim
       ? `${name(killer)} ${weapon === 'knife' ? '🗡' : headshot ? '🎯' : '➶'} ${name(victim)}`
       : `${name(victim)} fell`;
@@ -71,7 +71,7 @@ export class HUD {
     // team counts (or survivors in a free-for-all)
     const counts = g.ffa
       ? `<span>Alive <b>${g.aliveCount()}</b> of ${g.activeCount()}</span>`
-      : `<span class="blue">Blue <b>${g.aliveCount('blue')}</b></span> – <span class="red">Red <b>${g.aliveCount('red')}</b></span>`;
+      : `<span style="color:${g.teamCss('blue')}">${g.teamName('blue')} <b>${g.aliveCount('blue')}</b></span> – <span style="color:${g.teamCss('red')}">${g.teamName('red')} <b>${g.aliveCount('red')}</b></span>`;
     this._set('counts', this.el.counts, 'html', counts);
     this._set('round', this.el.round, 'html', g.roundInfoText());
 
@@ -189,7 +189,7 @@ export class HUD {
       const acc = a.stats.shots ? Math.round((a.stats.hits / a.stats.shots) * 100) : 0;
       return `<tr class="${a.alive ? '' : 'dead'} ${a.isPlayer ? 'you' : ''}"><td>${this.game.nameHtml(a)}</td><td>${a.stats.kills}</td><td>${a.stats.deaths}</td><td>${acc}%</td><td>${Math.round(a.stats.damage)}</td></tr>`;
     }).join('');
-    const head = !team ? 'Free-for-all' : `${team === 'blue' ? 'Blue' : 'Red'} – ${this.game.roundWins[team]} round${this.game.roundWins[team] === 1 ? '' : 's'}`;
+    const head = !team ? 'Free-for-all' : `${this.game.teamName(team)} – ${this.game.roundWins[team]} round${this.game.roundWins[team] === 1 ? '' : 's'}`;
     return `<div><h3 class="${team || ''}">${head}</h3>
       <table><tr><th>Archer</th><th>K</th><th>D</th><th>Acc</th><th>Dmg</th></tr>${tr}</table></div>`;
   }

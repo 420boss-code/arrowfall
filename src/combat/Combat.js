@@ -47,10 +47,11 @@ export class Combat {
     archer.stats.shots++;
     // Minecraft-style inaccuracy: a little gaussian jitter on each component, then scale by speed
     _d.copy(dir).normalize();
-    _d.x += gaussian() * B.inaccuracy;
-    _d.y += gaussian() * B.inaccuracy;
-    _d.z += gaussian() * B.inaccuracy;
-    const vel = _d.multiplyScalar(power * B.fullSpeed);
+    const spread = B.inaccuracy * archer.mods.spread;
+    _d.x += gaussian() * spread;
+    _d.y += gaussian() * spread;
+    _d.z += gaussian() * spread;
+    const vel = _d.multiplyScalar(power * B.fullSpeed * archer.mods.arrowSpeed);
     // arrows inherit the shooter's movement (vertical only while airborne)
     vel.x += archer.vel.x;
     vel.z += archer.vel.z;
@@ -76,7 +77,7 @@ export class Combat {
       return true;
     }
     const head = headshot && B.headshotMultiplier > 1;
-    const dmg = Combat.impactDamage(arrow.vel.length(), arrow.crit) * (head ? B.headshotMultiplier : 1);
+    const dmg = Combat.impactDamage(arrow.vel.length(), arrow.crit) * (head ? B.headshotMultiplier : 1) * (shooter ? shooter.mods.damage : 1) * victim.mods.dmgTaken;
     const hl = Math.hypot(arrow.vel.x, arrow.vel.z) || 1;
     return this.dealDamage(victim, shooter, dmg, {
       crit: arrow.crit, head, dir: arrow.dir, kx: arrow.vel.x / hl, kz: arrow.vel.z / hl, knock: B.knockback, at: arrow.pos,
@@ -166,7 +167,7 @@ export class Combat {
       const behind = (dx * vfx + dz * vfz) / l < -0.35;
       const dir = _d.set(-dx / l, 0, -dz / l);
       _o.set(v.pos.x, v.pos.y + 1.2, v.pos.z);
-      this.dealDamage(v, a, K.damage * (behind ? K.backstab : 1), { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
+      this.dealDamage(v, a, K.damage * (behind ? K.backstab : 1) * a.mods.knifeDmg * v.mods.dmgTaken, { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
     }
   }
 

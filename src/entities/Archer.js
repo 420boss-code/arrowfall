@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { perkMods, PERKS, cleanLoadout } from '../core/items.js';
+import { cleanSkills, applySkillMods } from '../core/skills.js';
 import { clamp, lerp } from '../core/utils.js';
 
 const A = CONFIG.archer;
@@ -28,6 +29,7 @@ export class Archer {
     this.stats = { kills: 0, deaths: 0, shots: 0, hits: 0, damage: 0, headshots: 0 };
     this.lastAttacker = null;
     this.perk = null;
+    this.skills = [];
     this.mods = perkMods(null);
     this.cos = {};              // cosmetics: { bow, hood, knife, trail, fx } item ids
     this.reset(new THREE.Vector3());
@@ -80,7 +82,8 @@ export class Archer {
   setLoadout(l) {
     const clean = cleanLoadout(l);
     this.perk = clean.perk && PERKS[clean.perk] ? clean.perk : null;
-    this.mods = perkMods(this.perk);
+    this.skills = cleanSkills(l && l.skills);
+    this.mods = applySkillMods(perkMods(this.perk), this.skills);
     const { perk, ...cos } = clean;
     this.cos = cos;
   }
@@ -118,7 +121,7 @@ export class Archer {
     }
     let target = this.crouching ? A.crouchSpeed : this.sprinting ? A.runSpeed : A.walkSpeed;
     target *= this.mods.speed;
-    if (this.drawing) target *= A.drawMoveFactor;
+    if (this.drawing) target *= Math.min(1, A.drawMoveFactor * this.mods.drawMove);
     if (this.hp < H.limpBelow) target *= H.limpSpeed;       // wounded archers limp
     if (this.bandaging) target *= 0.25;                     // kneeling: moving off interrupts it
     const mx = this.moveDir.x, mz = this.moveDir.y;

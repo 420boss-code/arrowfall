@@ -205,3 +205,32 @@ button.market { background: linear-gradient(90deg, #6b4fd6, #b0548f); color: #ff
 #invHint { font-size: 12px; opacity: .65; margin-top: 6px; }
 #invHint:empty { display: none; }
 @keyframes invIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---- skill tree */
+button.skills { background: linear-gradient(90deg, #2f6b4f, #3d8a5c); color: #fff; display: flex; justify-content: center; gap: 14px; align-items: center; }
+.factionNote { font-size: 13px; margin-top: -2px; }
+.panel.skillPanel { max-width: 980px; }
+.skLevelBox { font-size: 17px; color: #ffe9a8; }
+.skXp { height: 8px; background: rgba(0,0,0,.4); border-radius: 4px; overflow: hidden; margin: 10px 0 0; }
+#skXpFill { height: 100%; background: linear-gradient(90deg, #5fd35a, #ffe9a8); width: 0; }
+.skTree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 6px; }
+@media (max-width: 760px) { .skTree { grid-template-columns: 1fr; } }
+.skBranch { background: rgba(0,0,0,.22); border-radius: 12px; padding: 12px; }
+.skBranch h3 { margin: 0; display: flex; justify-content: space-between; align-items: baseline; }
+.skBranch h3 small { font-size: 12px; opacity: .7; font-family: system-ui, sans-serif; }
+.skBranch.marksman h3 { color: #ffb36b; } .skBranch.survival h3 { color: #7fe08a; } .skBranch.skirmish h3 { color: #7cc4ff; }
+.skBlurb { font-size: 12px; opacity: .7; margin: 2px 0 10px; }
+.skTier { display: flex; gap: 8px; }
+.skLink { width: 2px; height: 12px; background: rgba(255,255,255,.25); margin: 0 auto; }
+.skNode { flex: 1; margin: 0; padding: 9px 10px 10px; text-align: left; font-size: 13px; font-weight: 400; background: #232a22; color: var(--ink); border: 1px solid rgba(255,255,255,.12); border-radius: 9px; display: flex; flex-direction: column; gap: 3px; position: relative; cursor: default; }
+.skNode b { font-size: 14px; padding-right: 22px; }
+.skNode small { opacity: .8; line-height: 1.35; }
+.skNode em { font-style: normal; font-size: 11px; opacity: .6; margin-top: 2px; }
+.skNode .skCost { position: absolute; top: 7px; right: 8px; background: rgba(255,233,168,.15); color: #ffe9a8; border-radius: 99px; font-size: 11px; padding: 1px 7px; font-weight: 700; }
+.skNode.got { background: linear-gradient(180deg, #3e3a1c, #2c2a16); border-color: #d9b45a; box-shadow: 0 0 12px rgba(217,180,90,.25); }
+.skNode.got em { color: #ffe9a8; opacity: 1; }
+.skNode.can { border-color: #5fd35a; cursor: pointer; }
+.skNode.can:hover { background: #2c3a2a; filter: none; }
+.skNode.can em { color: #8ff08a; opacity: 1; }
+.skNode.locked { opacity: .5; }
+.skNode.cap { border-width: 2px; }

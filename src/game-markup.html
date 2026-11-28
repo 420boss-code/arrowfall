@@ -45,10 +45,14 @@
         <select id="optMode"><option value="tdm">Team Deathmatch (best of five)</option><option value="kotf">King of the Field</option></select></div>
       <div class="row"><label>Difficulty</label>
         <select id="optDiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
+      <div class="row"><label>AI factions</label>
+        <select id="optFactions"><option value="off">Off – ordinary teams</option><option value="claude">Claude vs ChatGPT – you fight for Claude</option><option value="chatgpt">Claude vs ChatGPT – you fight for ChatGPT</option></select></div>
+      <p id="optFactionNote" class="note factionNote"></p>
       <div class="row"><label>Friendly fire</label><input type="checkbox" id="optFF" /></div>
       <button id="btnStart">Play offline</button>
       <button id="btnOnline" class="online">Play online – servers and parties</button>
       <button id="btnMarket" class="market">Marketplace <span class="mkBadgeWrap">◆ <b id="mkBadge">0</b></span></button>
+      <button id="btnSkills" class="skills">Skill tree <span class="mkBadgeWrap hidden"><b id="skBadge">0</b> to spend</span></button>
       <div class="btnRow"><button id="btnFriends" class="secondary">Friends</button><button id="btnSettings" class="secondary">Settings</button></div>
       <button id="btnAdmin" class="secondary hidden">Admin panel</button>
       <button id="btnLogout" class="secondary">Log out</button>
@@ -108,6 +112,18 @@
       <p id="mkTotals" class="note"></p>
       <p class="note mkSmall">Your silver and items are saved in this browser, so they stay on this device.</p>
       <button id="mkBack" class="secondary">Back</button>
+    </div>
+  </div>
+
+  <div id="skillMenu" class="overlay menu hidden">
+    <div class="panel wide skillPanel">
+      <div class="mkHead"><h2>Skill tree</h2><div class="skLevelBox">Level <b id="skLevel">1</b> · <b id="skPoints">0</b> <span id="skPointsWord">points</span> to spend</div></div>
+      <div class="skXp"><div id="skXpFill"></div></div>
+      <p id="skXpText" class="note"></p>
+      <p class="note">Earn XP in every match – hits, takedowns, surviving and winning. Each level is a skill point. A skill needs the one above it; each branch ends in a capstone. Skills apply from your next match.</p>
+      <div id="skTree" class="skTree"></div>
+      <p id="skStatus" class="note"></p>
+      <div class="btnRow"><button id="skRespec" class="secondary">Refund all points</button><button id="skBack">Done</button></div>
     </div>
   </div>
 

@@ -150,6 +150,59 @@ From the game's start menu choose **Play online – servers and parties**:
 
 Silver and items are saved in the browser, like the settings, so they stay on that device and are not shared between devices. Because of that, they can be edited by anyone who knows how, and an online server accepts whichever perk a player says they have. The perks are kept small for that reason. The marketplace data is in `src/core/items.js`.
 
+## Skill tree
+
+**Skill tree** on the start menu. Every match earns XP: the same deeds that earn silver, at the same rates. Each level is a skill point; the first comes during your first match, and the whole tree (27 points) takes roughly a hundred matches. There are three branches of five skills. A skill needs the one above it, and the capstone at the bottom needs both tier-3 skills of its branch. Skills apply from your next match, and **Refund all points** gives every point back.
+
+| Branch | Tier 1 (1 pt) | Tier 2 (1 pt) | Tier 3 (2 pts each) | Capstone (3 pts) |
+| --- | --- | --- | --- | --- |
+| **Marksman** | Steady Draw: full draw 6% sooner | Eagle Eye: arrows 4% faster | Practised Release: draw 6% sooner again · Broadheads: +8% arrow damage | Deadeye: arrows scatter 40% less |
+| **Survivalist** | Tough Hide: −5% damage taken | Field Dressing: +1 bandage | Quick Recovery: natural healing 1.5 s sooner · Herb Lore: herbs heal 30% more | Iron Will: a further −8% damage taken |
+| **Skirmisher** | Light Feet: +3% speed | Second Breath: +15% stamina | Spare Arrows: +4 arrows · Blade Dancer: knife +15% damage, −20% cooldown | Momentum: 50% faster while drawing, +3% speed |
+
+Skills stack with your marketplace perk. Like the marketplace, the tree is saved in the browser. Online, the server checks that a build is a valid tree, but it can't check the points were earned.
+
+## AI factions: Claude vs ChatGPT
+
+On the start menu, **AI factions** turns an offline match into a war between two AI factions, each with its own doctrine, colours and skill build. You fight on whichever side you choose. Both builds cost 15 points, so neither wins on stats.
+
+- **Claude – patient marksmen** (amber):
+  - always works round through the forest and never crosses the open field;
+  - starts every fight from cover, crouched, and keeps enemies 26–55 m away, giving ground if they close in;
+  - only looses at full draw (every arrow a critical hit) and focuses the squad's fire on one target;
+  - bandages early, below 75 HP, and retreats when badly hurt.
+  - Build: the full Marksman branch, and Survivalist up to its tier 3.
+- **ChatGPT – relentless swarm** (jade):
+  - sprints straight across the field with squads fanning out into a pincer, and starts hunting after 12 seconds;
+  - never takes cover and closes to under 14 m, strafing all the time;
+  - snaps off quick partial draws and charges in with the knife from 18 m;
+  - barely bandages and never retreats.
+  - Build: the full Skirmisher branch, plus Steady Draw, Eagle Eye, Practised Release, Tough Hide and Field Dressing.
+
+### 100 simulated battles
+
+`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. The last run of 100 battles:
+
+| | Claude | ChatGPT |
+| --- | ---: | ---: |
+| Battles won | 51 | 49 |
+| Kills per battle | 16.1 | 15.0 |
+| Arrows loosed per battle | 215 | 1,001 |
+| Average draw when loosing | 100% | 74% |
+| Shots at full draw (critical) | 100% | 15% |
+| Accuracy (hits per arrow) | 33% | 11% |
+| Arrows per arrow kill | 14 | 112 |
+| Median distance of a kill | 31.6 m | 3.6 m |
+| Kills with the knife | 5% | 40% |
+| Time in the open field | 11% | 43% |
+| Time crouched | 29% | 0% |
+| Time sprinting | 2% | 15% |
+| Time fighting from cover | 66% | 0% |
+| Ground covered (m per archer-minute) | 102 | 147 |
+| Bandages used per battle | 12.0 | 3.1 |
+
+Battles averaged 183 seconds; none ran out of time and none was drawn. A first run had ChatGPT winning 64–36. Claude's aim was then sharpened (aim error 0.6 → 0.5 of the difficulty's) and its reactions quickened (1.25 → 1.0 of the difficulty's), which evened the results without changing either style. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
+
 ## Friends
 
 Everyone with a player code has a **player number** (shown in the start menu and in the Friends panel). It is not the login code, so it is safe to share.
@@ -277,7 +330,7 @@ src/
             AIManager.js    squads, routes, time-sliced thinking
   combat/   Projectiles.js  pooled instanced arrows: flight, sticking, pick-ups
             Combat.js       shot release, damage, headshots, friendly fire, kills
-  ui/       HUD.js, Minimap.js, Menus.js, LayoutPicker.js, Settings.js, WorldOverlay.js, styles.css
+  ui/       HUD.js, Minimap.js, Menus.js, LayoutPicker.js, Settings.js, Market.js, SkillTree.js, WorldOverlay.js, styles.css
   audio/    Audio.js        procedural bowstring, whoosh, thuds, footsteps by surface, wind and birdsong
 ```
 

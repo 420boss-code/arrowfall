@@ -26,7 +26,9 @@ import { Minimap } from '../ui/Minimap.js';
 import { Menus } from '../ui/Menus.js';
 import { loadSettings, applySettings } from '../ui/Settings.js';
 import { propGeometries } from '../world/propModels.js';
+import { doctrineFor } from '../ai/doctrines.js';
 import { Market, EARN } from '../ui/Market.js';
+import { SkillTree } from '../ui/SkillTree.js';
 import { HEADER, STRIDE, FL, ZONE, CLIENT_RATE, vec3 } from '../net/protocol.js';
 
 const R = CONFIG.rules;
@@ -110,6 +112,7 @@ export class Game {
       this.overlay = new WorldOverlay(this);
       this.particles = new Particles(this);
       this.market = new Market(this);
+      this.skillTree = new SkillTree(this);
       this.menus = new Menus(this);
     } else {
       this.audio = this.input = this.hud = this.minimap = this.menus = this.overlay = this.particles = NOOP;
@@ -206,6 +209,10 @@ export class Game {
       if (this.ffa && a.inLayout) {
         const h = (a.ffaIdx * 0.618034) % 1;
         col.setHSL(h, 0.62, 0.47); dark.setHSL(h, 0.6, 0.24);
+      } else if (this.factions && doctrineFor(this.factions[a.team])) {
+        // AI factions wear their own colours
+        const d = doctrineFor(this.factions[a.team]);
+        col.set(d.colour); dark.set(d.dark);
       } else {
         col.set(a.team === 'blue' ? CONFIG.colours.blue : CONFIG.colours.red);
         dark.set(a.team === 'blue' ? CONFIG.colours.blueDark : CONFIG.colours.redDark);
@@ -213,6 +220,17 @@ export class Game {
       a.colour = col.getHex();
       this.archerRenderer.recolour(a.idx, col, dark);
     }
+  }
+
+  // "Blue"/"Red", or the faction names when Claude and ChatGPT are fighting.
+  teamName(team) {
+    const d = this.factions && doctrineFor(this.factions[team]);
+    return d ? d.name : team === 'blue' ? 'Blue' : 'Red';
+  }
+
+  teamCss(team) {
+    const d = this.factions && doctrineFor(this.factions[team]);
+    return d ? `#${d.colour.toString(16).padStart(6, '0')}` : `var(--${team})`;
   }
 
   // An in-layout slot is active when bots are on, or when a human holds it.
@@ -261,13 +279,15 @@ export class Game {
       for (const a of this.archers) { a.name = a.botName; a.human = false; a.remote = false; a.setLoadout(null); }
       this.setLocalArcher(this.teams.blue[0]);
       // your marketplace kit: cosmetics and one perk
-      if (this.market) { this.me.setLoadout(this.market.loadout()); this.market.matchEarned = 0; }
+      if (this.market) { this.me.setLoadout(this.kit()); this.market.matchEarned = 0; }
       this._applyLocalOptions(opts);
     }
     for (const a of this.archers) a.stats = emptyStats();
+    // AI factions (offline): e.g. { blue: 'claude', red: 'chatgpt' }
+    this.factions = opts.factions && !(opts.layout && opts.layout.type === 'ffa') ? opts.factions : null;
     this.applyLayout(opts.layout);
     if (this.ffa) { this.mode = 'tdm'; }
-    this.ai.setup(this.teams, opts.difficulty, this.mode);
+    this.ai.setup(this.teams, opts.difficulty, this.mode, this.factions);
     this.roundWins = { red: 0, blue: 0 };
     this.round = 1;
     this.zone.visible = this.mode === 'kotf';
@@ -520,11 +540,11 @@ export class Game {
     }
     if (this.mode === 'kotf') {
       return `Zone <span class="blue">${Math.floor(this.zoneScore.blue)}</span> – <span class="red">${Math.floor(this.zoneScore.red)}</span> · first to ${R.kotfScoreToWin}` +
-        (this.zoneOwner ? ` · held by ${this.zoneOwner === 'blue' ? 'Blue' : 'Red'}` : this.zoneContested ? ' · contested' : '') + online;
+        (this.zoneOwner ? ` · held by ${this.teamName(this.zoneOwner)}` : this.zoneContested ? ' · contested' : '') + online;
     }
     const left = Math.max(0, this.roundLimit() - this.roundTime);
     const m = Math.floor(left / 60), s = Math.floor(left % 60);
-    return `Round ${this.round} · Blue ${this.roundWins.blue} – Red ${this.roundWins.red} · ${m}:${String(s).padStart(2, '0')}${online}`;
+    return `Round ${this.round} · ${this.teamName('blue')} ${this.roundWins.blue} – ${this.teamName('red')} ${this.roundWins.red} · ${m}:${String(s).padStart(2, '0')}${online}`;
   }
 
   // ------------------------------------------------------------------ rules (offline and server)
@@ -581,8 +601,8 @@ export class Game {
       return;
     }
     for (const a of this.archers) a.cheer = !!this.roundWinner && a.alive && a.team === this.roundWinner;
-    const name = this.roundWinner === 'blue' ? 'Blue' : this.roundWinner === 'red' ? 'Red' : null;
-    this.hud.centre(name ? `${name} ${this.matchOver ? 'wins the match' : 'take the round'}${timeout ? ' on time' : ''}` : 'Round drawn', 3);
+    const name = this.roundWinner === 'blue' || this.roundWinner === 'red' ? this.teamName(this.roundWinner) : null;
+    this.hud.centre(name ? `${name} ${this.matchOver ? 'wins the match' : this.factions ? 'takes the round' : 'take the round'}${timeout ? ' on time' : ''}` : 'Round drawn', 3);
   }
 
   // Silver for how the round went (offline, and online from the server's round-end event).
@@ -613,7 +633,7 @@ export class Game {
     const mvp = all.slice().sort((x, y) => y.score - x.score)[0];
     const table = (team) => {
       const rows = all.filter((r) => r.a.team === team).sort((x, y) => y.score - x.score).slice(0, 8);
-      return `<div><h3 class="${team}" style="color:var(--${team})">${team === 'blue' ? 'Blue' : 'Red'}</h3><table><tr><th>Archer</th><th>Kills</th><th>Acc</th><th>Dmg</th></tr>` +
+      return `<div><h3 class="${team}" style="color:${this.teamCss(team)}">${this.teamName(team)}</h3><table><tr><th>Archer</th><th>Kills</th><th>Acc</th><th>Dmg</th></tr>` +
         rows.map((r) => `<tr class="${r.a.isPlayer ? 'you' : ''}"><td>${label(r.a)}</td><td>${r.k}</td><td>${r.acc}%</td><td>${Math.round(r.dmg)}</td></tr>`).join('') + '</table></div>';
     };
     const me = rs(this.me);
@@ -632,13 +652,13 @@ export class Game {
       });
       return;
     }
-    const w = this.roundWinner === 'blue' ? 'Blue' : this.roundWinner === 'red' ? 'Red' : null;
+    const w = this.roundWinner === 'blue' || this.roundWinner === 'red' ? this.teamName(this.roundWinner) : null;
     this.menus.showRound({
-      title: this.matchOver ? (w ? `${w} win the match` : 'Match drawn') : (w ? `${w} take round ${this.round}` : `Round ${this.round} drawn`),
+      title: this.matchOver ? (w ? `${w} ${this.factions ? 'wins' : 'win'} the match` : 'Match drawn') : (w ? `${w} ${this.factions ? 'takes' : 'take'} round ${this.round}` : `Round ${this.round} drawn`),
       subtitle: this.mode === 'kotf'
-        ? `Zone points: Blue ${Math.floor(this.zoneScore.blue)} – Red ${Math.floor(this.zoneScore.red)}. Your ${scope}: ${me.k} kills, ${me.acc}% accuracy.`
-        : `Rounds: Blue ${this.roundWins.blue} – Red ${this.roundWins.red}. Your ${scope}: ${me.k} kills, ${me.acc}% accuracy.`,
-      mvp: `MVP: <b style="color:var(--${mvp.a.team})">${label(mvp.a)}</b> – ${mvp.k} kills, ${mvp.acc}% accuracy, ${Math.round(mvp.dmg)} damage${mvp.hs ? `, ${mvp.hs} critical hit${mvp.hs > 1 ? 's' : ''}` : ''}`,
+        ? `Zone points: ${this.teamName('blue')} ${Math.floor(this.zoneScore.blue)} – ${this.teamName('red')} ${Math.floor(this.zoneScore.red)}. Your ${scope}: ${me.k} kills, ${me.acc}% accuracy.`
+        : `Rounds: ${this.teamName('blue')} ${this.roundWins.blue} – ${this.teamName('red')} ${this.roundWins.red}. Your ${scope}: ${me.k} kills, ${me.acc}% accuracy.`,
+      mvp: `MVP: <b style="color:${this.teamCss(mvp.a.team)}">${label(mvp.a)}</b> – ${mvp.k} kills, ${mvp.acc}% accuracy, ${Math.round(mvp.dmg)} damage${mvp.hs ? `, ${mvp.hs} critical hit${mvp.hs > 1 ? 's' : ''}` : ''}`,
       tables: table('blue') + table('red'),
       matchOver: this.matchOver,
       online: this.role === 'client',
@@ -687,8 +707,8 @@ export class Game {
     const v = new THREE.Vector3(m.v[0], m.v[1], m.v[2]);
     // strip the shooter's own movement before judging the bow's power
     const own = _v.set(v.x - a.vel.x, a.onGround ? v.y : v.y - a.vel.y, v.z - a.vel.z).length();
-    if (own > B.fullSpeed * 1.06 || own < B.fullSpeed * B.minPower * 0.9) return;
-    const crit = !!m.c && own >= B.fullSpeed * 0.95;
+    if (own > B.fullSpeed * 1.06 * a.mods.arrowSpeed || own < B.fullSpeed * B.minPower * 0.9) return;
+    const crit = !!m.c && own >= B.fullSpeed * 0.95 * a.mods.arrowSpeed;
     a.arrows--;
     a.drawing = false;
     a.drawTime = 0;
@@ -737,6 +757,11 @@ export class Game {
     if (m.lay) this.applyLayout(m.lay);
     this.combat.friendlyFire = !!m.ff;
     this.zone.visible = this.mode === 'kotf';
+  }
+
+  // Your kit for a match: marketplace items and perk, plus the skills you have learned.
+  kit() {
+    return { ...(this.market ? this.market.loadout() : {}), skills: this.skillTree ? this.skillTree.learned : [] };
   }
 
   // A friend (someone on your friends list) playing in this game with you.
