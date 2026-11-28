@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { perkMods, PERKS, cleanLoadout } from '../core/items.js';
-import { cleanSkills, applySkillMods } from '../core/skills.js';
+import { cleanSkills, applySkillMods, ADDITIVE } from '../core/skills.js';
 import { clamp, lerp } from '../core/utils.js';
 
 const A = CONFIG.archer;
@@ -91,7 +91,7 @@ export class Archer {
   // Faction bonuses for AI bots (never taken from the network): multiplies/adds onto the mods.
   applyBonuses(list) {
     for (const b of list || []) for (const [k, v] of Object.entries(b.mods)) {
-      if (k === 'quiver' || k === 'bandages' || k === 'regenDelay') this.mods[k] = (this.mods[k] || 0) + v;
+      if (ADDITIVE.has(k)) this.mods[k] = (this.mods[k] || 0) + v;
       else this.mods[k] = (this.mods[k] ?? 1) * v;
     }
   }
@@ -170,7 +170,7 @@ export class Archer {
       this.stamina = Math.min(A.stamina * this.mods.stamina, this.stamina + A.staminaRegen * dt * (this.speed < 0.5 ? 1.4 : 1));
     }
     // noise level for AI hearing: crouching is quiet, sprinting loud
-    this.noise = this.speed < 0.3 ? 0 : this.crouching ? 0.3 : this.sprinting ? 1.4 : 1;
+    this.noise = (this.speed < 0.3 ? 0 : this.crouching ? 0.3 : this.sprinting ? 1.4 : 1) * this.mods.noise;
     this.releaseTimer += dt;
   }
 

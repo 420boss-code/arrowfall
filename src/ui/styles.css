@@ -243,3 +243,13 @@ button.skills { background: linear-gradient(90deg, #2f6b4f, #3d8a5c); color: #ff
 #specHpFill { display: block; height: 100%; width: 100%; transition: width .2s; }
 #specKeys { font-size: 12px; opacity: .65; font-weight: 400; }
 .dimmed { opacity: .35; }
+
+/* ---- clan skill tree (five branches) */
+.panel.skillPanel { max-width: min(1320px, 97vw); }
+.skTree { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.skBranch { border-top: 3px solid var(--clan, #888); }
+.skBranch h3 { color: var(--clan) !important; }
+.skTitle { margin: 0; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; opacity: .75; }
+.skNode { padding: 8px 9px 9px; }
+.skNode b { font-size: 13px; }
+.skNode small { font-size: 12px; }

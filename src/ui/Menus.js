@@ -40,7 +40,7 @@ export class Menus {
       const opts = { mode: $('optMode').value, difficulty: $('optDiff').value, friendlyFire: $('optFF').checked, layout: this.offlineLayout.value };
       // AI factions: you fight on Blue, for whichever side you chose
       const fac = $('optFactions').value;
-      if (fac !== 'off') opts.factions = fac === 'claude' ? { blue: 'claude', red: 'chatgpt' } : { blue: 'chatgpt', red: 'claude' };
+      if (fac !== 'off') opts.factions = { blue: fac, red: $('optEnemy').value };
       this._syncPause(opts);
       if (game.settings.fullscreen) this._fullscreen();
       this.currentRoom = null;
@@ -49,11 +49,14 @@ export class Menus {
     });
     const facNote = () => {
       const v = $('optFactions').value;
+      $('optEnemyRow').classList.toggle('hidden', v === 'off');
       $('optFactionNote').innerHTML = v === 'off' ? '' : this.offlineLayout.isFfa ? 'Factions need teams: pick a team layout.'
-        : ['claude', 'chatgpt'].map((id) => { const d = DOCTRINES[id];
+        : [...new Set([v, $('optEnemy').value])].map((id) => { const d = DOCTRINES[id];
           return `<b style="color:#${d.colour.toString(16).padStart(6, '0')}">${d.name}</b> – ${d.motto}<br><small>${d.bonuses.map((b) => `${b.name}: ${b.desc}`).join(' · ')}</small>`; }).join('<br>');
     };
     $('optFactions').addEventListener('change', facNote);
+    $('optEnemy').addEventListener('change', facNote);
+    facNote();
     this.offlineLayout.onChange = (v) => { lockModeForFfa($('optMode'), v.type === 'ffa'); facNote(); };
     $('btnOnline').addEventListener('click', () => this.showServers());
     $('btnSettings').addEventListener('click', () => this.showSettings('startMenu'));

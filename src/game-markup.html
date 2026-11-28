@@ -47,7 +47,9 @@
       <div class="row"><label>Difficulty</label>
         <select id="optDiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
       <div class="row"><label>AI factions</label>
-        <select id="optFactions"><option value="off">Off – ordinary teams</option><option value="claude">Claude vs ChatGPT – you fight for Claude</option><option value="chatgpt">Claude vs ChatGPT – you fight for ChatGPT</option></select></div>
+        <select id="optFactions"><option value="off">Off – ordinary teams</option><option value="claude">You fight for Claude</option><option value="chatgpt">You fight for ChatGPT</option><option value="grok">You fight for Grok</option><option value="copilot">You fight for Copilot</option><option value="deepseek">You fight for DeepSeek</option></select></div>
+      <div class="row" id="optEnemyRow"><label>Against</label>
+        <select id="optEnemy"><option value="claude">Claude</option><option value="chatgpt" selected>ChatGPT</option><option value="grok">Grok</option><option value="copilot">Copilot</option><option value="deepseek">DeepSeek</option></select></div>
       <p id="optFactionNote" class="note factionNote"></p>
       <div class="row"><label>Friendly fire</label><input type="checkbox" id="optFF" /></div>
       <button id="btnStart">Play offline</button>
@@ -121,7 +123,7 @@
       <div class="mkHead"><h2>Skill tree</h2><div class="skLevelBox">Level <b id="skLevel">1</b> · <b id="skPoints">0</b> <span id="skPointsWord">points</span> to spend</div></div>
       <div class="skXp"><div id="skXpFill"></div></div>
       <p id="skXpText" class="note"></p>
-      <p class="note">Earn XP in every match – hits, takedowns, surviving and winning. Each level is a skill point. A skill needs the one above it; each branch ends in a capstone. Skills apply from your next match.</p>
+      <p class="note">Earn XP in every match – hits, takedowns, surviving and winning. Each level is a skill point. Each clan's branch starts with one skill, splits into two paths, joins again and ends in a capstone; mix clans as you like. Skills apply from your next match.</p>
       <div id="skTree" class="skTree"></div>
       <p id="skStatus" class="note"></p>
       <div class="btnRow"><button id="skRespec" class="secondary">Refund all points</button><button id="skBack">Done</button></div>

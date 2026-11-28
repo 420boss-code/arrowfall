@@ -158,57 +158,76 @@ Silver and items are saved in the browser, like the settings, so they stay on th
 
 ## Skill tree
 
-**Skill tree** on the start menu. Every match earns XP: the same deeds that earn silver, at the same rates. Each level is a skill point; the first comes during your first match, and the whole tree (27 points) takes roughly a hundred matches. There are three branches of five skills. A skill needs the one above it, and the capstone at the bottom needs both tier-3 skills of its branch. Skills apply from your next match, and **Refund all points** gives every point back.
+**Skill tree** on the start menu. Every match earns XP, from the same deeds that earn silver and at the same rates. Each level is a skill point: the first comes during your first match, and the whole tree (60 points) takes roughly a hundred matches. **Refund all points** gives every point back, and skills apply from your next match.
 
-| Branch | Tier 1 (1 pt) | Tier 2 (1 pt) | Tier 3 (2 pts each) | Capstone (3 pts) |
-| --- | --- | --- | --- | --- |
-| **Marksman** | Steady Draw: full draw 6% sooner | Eagle Eye: arrows 4% faster | Practised Release: draw 6% sooner again · Broadheads: +8% arrow damage | Deadeye: arrows scatter 40% less |
-| **Survivalist** | Tough Hide: −5% damage taken | Field Dressing: +1 bandage | Quick Recovery: natural healing 1.5 s sooner · Herb Lore: herbs heal 30% more | Iron Will: a further −8% damage taken |
-| **Skirmisher** | Light Feet: +3% speed | Second Breath: +15% stamina | Spare Arrows: +4 arrows · Blade Dancer: knife +15% damage, −20% cooldown | Momentum: 50% faster while drawing, +3% speed |
+The tree has **five branches, one for each clan** (the AI factions), with seven skills each. A branch starts with one skill, splits into two paths of two skills, joins again in a tier-4 skill that needs both paths, and ends in a capstone. Costs are 1, 1+1, 2+2, 2 and 3 points, so 12 per clan. You can mix clans freely.
 
-Skills stack with your marketplace perk. Like the marketplace, the tree is saved in the browser. Online, the server checks that a build is a valid tree, but it can't check the points were earned.
+| Clan | Theme | Highlights |
+| --- | --- | --- |
+| **Claude – the Marksmen** | precision from afar | faster draws, flatter and tighter shots, Broadheads (+6% damage); capstone *Deadeye*: 40% less scatter |
+| **ChatGPT – the Swarm** | speed and blades | speed, stamina, quicker and harder stabs, spare arrows, Momentum (draw on the move); capstone *Overclock* |
+| **Copilot – the Wingmen** | keeping the squad alive | damage reduction, bandages, faster healing; *Medic's Touch* heals teammates within 8 m; capstone *Guardian Link* |
+| **Grok – the Berserkers** | the more it hurts, the harder you hit | *Bloodrush* and *Frenzy*: more damage as your health falls; capstone *Unhinged* |
+| **DeepSeek – the Shadows** | unseen, unheard, nothing wasted | quieter steps, camouflage (bots spot you later), free shots that don't use an arrow; capstone *Phantom* |
 
-## AI factions: Claude vs ChatGPT
+Skills stack with your marketplace perk. Healing auras from several teammates don't add up: you get the strongest one near you. Like the marketplace, the tree is saved in the browser. Online, the server checks that a build is a valid tree, but it can't check the points were earned. Skills learned on the old three-branch tree were refunded when the tree changed.
 
-On the start menu, **AI factions** turns an offline match into a war between two AI factions. Each has its own doctrine, colours, skill build and faction bonuses, and you fight on whichever side you choose. Claude has the bigger build and far better archery. ChatGPT makes up for wild arrows with speed, toughness and the knife. The two are balanced to win about equally.
+## AI factions
+
+On the start menu, **AI factions** turns an offline match into a war between two of five AI factions: pick the one you fight for and the one you fight against. Each has its own doctrine, colours, skill build and faction bonuses. **Claude** and **ChatGPT** are the two great powers, balanced against each other. **Grok**, **Copilot** and **DeepSeek** are weaker copies of one of them: aim 30% looser, reactions 25% slower, a 13-point build and none of the parent's bonuses. Each also has a gimmick of its own.
 
 - **Claude – patient marksmen** (amber):
   - **Movement:** always works round through the forest and never crosses the open field.
-  - **Fighting:** starts every fight from cover, crouched, and keeps enemies 26–55 m away, giving ground if they close in.
+  - **Fighting:** fights from cover at 26–55 m and gives ground if enemies close in.
   - **Shooting:** only looses at full draw and focuses the squad's fire on one target.
-  - **Healing:** bandages early, below 75 HP, and retreats when badly hurt.
-  - **Build (20 points):** all of Marksman and Survivalist, plus Light Feet and Second Breath.
-  - **Bonuses:** *Measured Aim* (arrows +10% damage, 25% less scatter) and *Steady Nerves* (8% less damage taken).
+  - **Healing:** heals early and retreats when badly hurt.
+  - **Build (19 points):** the whole Claude clan, the first four Copilot skills, Light Feet and Second Breath.
+  - **Bonuses:** *Measured Aim* (+10% arrow damage, 25% less scatter) and *Steady Nerves* (8% less damage taken).
 - **ChatGPT – relentless swarm** (jade):
-  - **Movement:** sprints straight across the field with squads fanning out into a pincer, and starts hunting after 12 seconds.
-  - **Fighting:** never takes cover and closes to under 14 m, strafing all the time.
-  - **Shooting:** snaps off quick partial draws, and charges in with the knife from 18 m.
-  - **Healing:** barely bandages and never retreats.
-  - **Aim:** almost twice as loose as the difficulty's usual aim.
-  - **Build (17 points):** all of Skirmisher, Steady Draw, Eagle Eye, Practised Release, Tough Hide, Field Dressing and Quick Recovery.
-  - **Bonuses:** *Overclocked* (6% faster), *Blade Rush* (knife +35% damage) and *Swarm Armour* (18% less damage taken), with a drawback, *Spray and Pray* (arrows scatter 40% more).
+  - **Movement:** sprints across the field in a pincer.
+  - **Fighting:** never takes cover and closes to under 14 m.
+  - **Shooting:** snaps off quick shots, and charges with knives from 18 m.
+  - **Healing:** barely heals and never retreats.
+  - **Aim:** very loose.
+  - **Build (17 points):** the whole ChatGPT clan, Steady Draw, Eagle Eye, Broadheads and Tough Hide.
+  - **Bonuses:** *Overclocked* (6% faster), *Blade Rush* (knife +35%) and *Swarm Armour* (20% less damage taken), with a drawback, *Spray and Pray* (40% more scatter).
+- **Grok – unhinged berserkers** (steel), a weaker ChatGPT:
+  - **Fighting:** charges with knives from 26 m and never stops to heal.
+  - **Build:** the whole Grok clan and Light Feet.
+  - **Gimmick – Rage Engine:** up to +60% damage as its health falls, on top of the clan's own berserk skills.
+  - **Drawback – No Brakes:** takes 10% more damage.
+- **Copilot – wingmen** (violet), a weaker ChatGPT:
+  - **Fighting:** squads fly in tight formation and heal at 45 HP.
+  - **Build:** the whole Copilot clan and Light Feet.
+  - **Gimmick – Wingman Link:** teammates within 8 m heal 3.5 HP a second in all, with its clan skills.
+  - **Drawback – Autocomplete Aim:** 20% more scatter.
+- **DeepSeek – shadows** (indigo), a weaker Claude:
+  - **Fighting:** fights at 22–50 m and goes hunting after 40 seconds.
+  - **Build:** the whole DeepSeek clan and Steady Draw.
+  - **Gimmick – Shadow Protocol:** bots spot it about 40% less far, with its clan skills, and noticing it to charge needs them closer too. It makes half the noise.
+  - **Other bonuses:** *Efficient* (more free shots; about 60% of its arrows come back) and *Distilled Aim* (+5% damage).
+  - **Drawback – Thin Armour:** takes 5% more damage.
 
-### 100 simulated battles
+### Simulated battles
 
-`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. With the current balance, two separate runs of 100 battles both ended **49–51**. The first run:
+`node scripts/faction-battles.mjs` runs headless 20 v 20 battles (one Team Deathmatch round each, normal difficulty, sides swapped every battle) and measures how each faction fights. Battles run past the 480-second round limit, so the game itself decides every one. Add `--a grok --b deepseek` to pick a pairing, or `--tournament` to play every pairing of the five.
+
+**Claude v ChatGPT** on the clan tree: two separate runs of 100 battles ended **51–49 and 56–44**. The first:
 
 | | Claude | ChatGPT |
 | --- | ---: | ---: |
-| Battles won | 49 | 51 |
-| Kills per battle | 15.5 | 15.4 |
-| Survivors when the battle ends | 4.6 | 4.5 |
-| Arrows loosed per battle | 183 | 995 |
-| Shots at full draw (critical) | 100% | 15% |
-| Accuracy (hits per arrow) | 41% | 12% |
-| Arrows per arrow kill | 12 | 157 |
-| Median distance of a kill | 29.4 m | 1.7 m |
-| Kills with the knife | 4% | 59% |
-| Time in the open field | 9% | 42% |
-| Time fighting from cover | 65% | 0% |
-| Time crouched / sprinting | 26% / 2% | 0% / 14% |
-| Bandages used per battle | 8.7 | 2.5 |
+| Battles won | 51 | 49 |
+| Kills per battle | 16.0 | 15.3 |
+| Arrows loosed per battle | 178 | 951 |
+| Shots at full draw (critical) | 99% | 16% |
+| Accuracy (hits per arrow) | 42% | 12% |
+| Median distance of a kill | 29.5 m | 1.7 m |
+| Kills with the knife | 4% | 53% |
+| Time in the open field | 9% | 43% |
+| Time fighting from cover | 66% | 0% |
+| Bandages used per battle | 10.7 | 2.6 |
 
-Battles averaged 173 seconds; none ran out of time and none was drawn. Balance history: equal 15-point builds with no bonuses ended 51–49. Strengthening Claude and loosening ChatGPT's aim made it 80–20. Giving ChatGPT more knife damage and Swarm Armour, and less scatter, brought it back to 49–51. Use `--battles`, `--workers` and `--difficulty` to run your own; the raw numbers go to `faction-battles.json`.
+Balance history: equal builds with no bonuses ended 51–49. Strengthening Claude and loosening ChatGPT's aim made it 80–20, and ChatGPT's extra bonuses brought it back to 49–51. Moving to the clan tree gave Claude about 60%, and Swarm Armour went from 18% to 20% to centre it again. The raw numbers of the last run go to `faction-battles.json`.
 
 ## Friends
 

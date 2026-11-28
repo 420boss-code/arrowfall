@@ -716,7 +716,7 @@ export class Game {
     a.drawing = !!(f & FL.DRAW) && a.arrows > 0;
     a.drawTime = a.drawing ? clamp(m.d, 0, 10) : 0;
     a.speed = Math.hypot(a.vel.x, a.vel.z);
-    a.noise = a.speed < 0.3 ? 0 : a.crouching ? 0.3 : a.sprinting ? 1.4 : 1;
+    a.noise = (a.speed < 0.3 ? 0 : a.crouching ? 0.3 : a.sprinting ? 1.4 : 1) * a.mods.noise;
   }
 
   // A client looses an arrow: validate it and spawn the authoritative projectile.
@@ -732,6 +732,7 @@ export class Game {
     if (own > B.fullSpeed * 1.06 * a.mods.arrowSpeed || own < B.fullSpeed * B.minPower * 0.9) return;
     const crit = !!m.c && own >= B.fullSpeed * 0.95 * a.mods.arrowSpeed;
     a.arrows--;
+    if (a.mods.frugal > 0 && Math.random() < a.mods.frugal) a.arrows++; // DeepSeek clan: a free shot
     a.drawing = false;
     a.drawTime = 0;
     a.releaseTimer = 0;

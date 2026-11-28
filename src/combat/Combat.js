@@ -43,6 +43,7 @@ export class Combat {
     archer.fullDrawHeld = 0;
     if (power < B.minPower || archer.arrows <= 0 || !archer.alive) return null;
     archer.arrows--;
+    if (archer.mods.frugal > 0 && Math.random() < archer.mods.frugal) archer.arrows++; // DeepSeek clan: a free shot
     archer.releaseTimer = 0;
     archer.stats.shots++;
     // Minecraft-style inaccuracy: a little gaussian jitter on each component, then scale by speed
@@ -77,7 +78,7 @@ export class Combat {
       return true;
     }
     const head = headshot && B.headshotMultiplier > 1;
-    const dmg = Combat.impactDamage(arrow.vel.length(), arrow.crit) * (head ? B.headshotMultiplier : 1) * (shooter ? shooter.mods.damage : 1) * victim.mods.dmgTaken;
+    const dmg = Combat.impactDamage(arrow.vel.length(), arrow.crit) * (head ? B.headshotMultiplier : 1) * (shooter ? shooter.mods.damage * Combat.rage(shooter) : 1) * victim.mods.dmgTaken;
     const hl = Math.hypot(arrow.vel.x, arrow.vel.z) || 1;
     return this.dealDamage(victim, shooter, dmg, {
       crit: arrow.crit, head, dir: arrow.dir, kx: arrow.vel.x / hl, kz: arrow.vel.z / hl, knock: B.knockback, at: arrow.pos,
@@ -167,8 +168,13 @@ export class Combat {
       const behind = (dx * vfx + dz * vfz) / l < -0.35;
       const dir = _d.set(-dx / l, 0, -dz / l);
       _o.set(v.pos.x, v.pos.y + 1.2, v.pos.z);
-      this.dealDamage(v, a, K.damage * (behind ? K.backstab : 1) * a.mods.knifeDmg * v.mods.dmgTaken, { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
+      this.dealDamage(v, a, K.damage * (behind ? K.backstab : 1) * a.mods.knifeDmg * Combat.rage(a) * v.mods.dmgTaken, { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
     }
+  }
+
+  // Grok clan berserk: damage grows as the attacker's health falls (×1 at full, ×(1 + berserk) near 0).
+  static rage(a) {
+    return a.mods.berserk > 0 ? 1 + a.mods.berserk * clamp(1 - a.hp / CONFIG.health.max, 0, 1) : 1;
   }
 
   // Flinch in the direction the arrow was travelling.

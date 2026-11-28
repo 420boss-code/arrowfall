@@ -73,6 +73,20 @@ export class Health {
         }
       }
     }
+    // Copilot clan: archers with a healing aura mend teammates within 8 m. Auras don't stack: each
+    // archer is healed by the strongest one near them.
+    if (!g.ffa) {
+      for (const a of g.archers) {
+        if (!a.alive || a.hp >= H.max) continue;
+        let best = 0;
+        for (const m of g.teams[a.team]) {
+          if (m === a || !m.alive || !(m.mods.aura > best)) continue;
+          const dx = a.pos.x - m.pos.x, dz = a.pos.z - m.pos.z;
+          if (dx * dx + dz * dz < 64) best = m.mods.aura;
+        }
+        if (best > 0) this.heal(a, best * dt);
+      }
+    }
     for (const h of this.herbs) {
       if (!h.ready && g.time >= h.readyAt) { h.ready = true; g.emit({ t: 'herb', h: h.idx, a: 1 }); }
     }

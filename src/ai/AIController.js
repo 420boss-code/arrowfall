@@ -59,7 +59,8 @@ export class AIController {
     this.diff = diff;
     this.doc = squad.doctrine || null;   // AI faction doctrine (Claude / ChatGPT), or null
     archer.ai = this;
-    this.offset = new THREE.Vector2((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    const spread = squad.doctrine && squad.doctrine.cohesion ? 8 * squad.doctrine.cohesion : 8; // Copilot flies in tight
+    this.offset = new THREE.Vector2((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread);
     this.reset();
   }
 
@@ -127,6 +128,7 @@ export class AIController {
     const inField = this.game.terrain.isField(enemy.pos.x, enemy.pos.z) && this.game.terrain.forestFactor(a.pos.x, a.pos.z) < 0.98;
     let range = inField || this.game.terrain.isField(a.pos.x, a.pos.z) ? AIC.visionRangeField : AIC.visionRangeForest;
     if (enemy.crouching) range *= 0.7;
+    range *= enemy.mods.stealth; // DeepSeek clan camouflage
     if (d > range) return false;
     if (d > 5) {
       const fwdYaw = a.yaw;
@@ -215,7 +217,7 @@ export class AIController {
 
     // hunting: once a round drags on, bots hear roughly where the nearest enemy is (sooner in small games)
     const g = this.game;
-    const huntAfter = this.doc ? (this.doc.route === 'swarm' ? 12 : 90) : g.activeCount() <= 20 ? 40 : 120;
+    const huntAfter = this.doc ? (this.doc.huntAfter ?? (this.doc.route === 'swarm' ? 12 : 90)) : g.activeCount() <= 20 ? 40 : 120;
     if (!seen && g.roundTime > huntAfter && (this.state === S.ADVANCE || this.state === S.HOLD || this.state === S.PATROL) && now - (this.lastHuntAt ?? -99) > 6) {
       this.lastHuntAt = now;
       let best = null, bd = Infinity;
@@ -560,7 +562,8 @@ export class AIController {
     let near = null, nd = kd && kd.charge ? Math.max(kd.chargeRange, K.aiChargeRange) : K.aiChargeRange;
     for (const e of this.game.archers) {
       if (!e.alive || e.active === false || !this.game.isEnemy(a, e)) continue;
-      const d = Math.hypot(e.pos.x - a.pos.x, e.pos.z - a.pos.z);
+      // camouflaged enemies are only noticed (and charged) from closer
+      const d = Math.hypot(e.pos.x - a.pos.x, e.pos.z - a.pos.z) / Math.max(0.3, e.mods.stealth);
       if (d < nd && Math.abs(e.pos.y - a.pos.y) < 1.4) { nd = d; near = e; }
     }
     if (!near) return false;
