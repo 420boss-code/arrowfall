@@ -412,7 +412,9 @@ export class Game {
       this.audio.stopDraw();
       this.hud.deathRecap(victim, killer);
       this.player.spectating = this.spectateTarget(victim);
-      this.player.specYaw = victim.yaw;
+      this.player.specYaw = 0;
+      this.player.specPitch = -0.22;
+      this.player._specBase = victim.yaw;
     }
     if (this.mode === 'kotf') victim.respawnAt = this.time + R.kotfRespawnDelay;
   }
@@ -440,9 +442,29 @@ export class Game {
     else this.health.startBandage(me);
   }
 
+  // Who you can watch while dead: living teammates (everyone in a free-for-all); if your whole team
+  // is down, anyone still standing.
+  spectatePool(me) {
+    const alive = (list) => list.filter((a) => a.alive && a.active && a !== me);
+    const mates = alive(this.ffa ? this.archers : this.teams[me.team]);
+    return mates.length ? mates : alive(this.archers);
+  }
+
+  // The nearest of them to where you fell.
   spectateTarget(me) {
-    const pool = this.ffa ? this.archers : this.teams[me.team];
-    return pool.find((a) => a.alive && a.active && a !== me) || null;
+    let best = null, bd = Infinity;
+    for (const a of this.spectatePool(me)) { const d = a.pos.distanceToSquared(me.pos); if (d < bd) { bd = d; best = a; } }
+    return best;
+  }
+
+  // Next (step 1) or previous (step −1) archer after `current`, in a stable order.
+  spectateCycle(me, current, step = 1) {
+    const pool = this.spectatePool(me).sort((x, y) => x.idx - y.idx);
+    if (!pool.length) return null;
+    const i = current ? pool.findIndex((a) => a.idx >= current.idx + (step > 0 ? 1 : 0)) : -1;
+    if (step > 0) return pool[i >= 0 ? i : 0];
+    const j = current ? pool.map((a) => a.idx).filter((x) => x < current.idx).length - 1 : -1;
+    return pool[j >= 0 ? j : pool.length - 1];
   }
 
   aliveCount(team) {
@@ -1076,7 +1098,8 @@ export class Game {
       }
       const me = this.me;
       if (!me.alive && (!this.player.spectating || !this.player.spectating.alive)) {
-        this.player.spectating = this.spectateTarget(me);
+        // the archer you were watching fell: move on to the next one
+        this.player.spectating = this.player.spectating ? this.spectateCycle(me, this.player.spectating, 1) : this.spectateTarget(me);
       }
       this.player.updateCamera(dt);
       this.hud.update(dt);
@@ -1093,7 +1116,8 @@ export class Game {
       this.forest.updateLOD(cp);
       // first person hides your own body (also while the death camera falls through where it was)
       const fpHide = this.player.firstPerson && (this.me.alive || this.me.deathTime < 1.8) && this.state === 'playing';
-      this.archerRenderer.update(dt, cp, fpHide);
+      const pl = this.player, eyes = this.me && !this.me.alive && pl.specEyes && pl.spectating && pl.spectating.alive && this.me.deathTime > 2.2 ? pl.spectating : null;
+      this.archerRenderer.update(dt, cp, fpHide, eyes);
       this.health.animate(dt);
       this.particles.update(dt);
       this.overlay.update(dt);

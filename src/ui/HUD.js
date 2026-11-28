@@ -132,9 +132,30 @@ export class HUD {
       if (p.arrows >= CONFIG.archer.maxArrows && (n || corpse)) prompt = 'Quiver full';
       else if (n || corpse) prompt = `E – pick up ${n + (corpse ? corpse.arrows : 0)} arrow${n + (corpse ? corpse.arrows : 0) === 1 ? '' : 's'}`;
     } else if (!g.roundOver) {
-      prompt = g.mode === 'kotf' ? `Respawning in ${Math.max(0, Math.ceil(p.respawnAt - g.time))}…` : 'You fell. Spectating your team.';
+      prompt = g.mode === 'kotf' ? `Respawning in ${Math.max(0, Math.ceil(p.respawnAt - g.time))}…` : '';
     }
     this._set('prompt', this.el.prompt, 'text', prompt);
+
+    // spectating: who you're watching, their health and arrows
+    const sp = g.player.spectating;
+    const watching = !p.alive && sp && sp.alive && p.deathTime > 2.2 && g.state === 'playing' && !(g.mode === 'kotf' && p.respawnAt - g.time < 1.5);
+    if (!this.specEl) this.specEl = { bar: document.getElementById('specBar'), who: document.getElementById('specWho'), hp: document.getElementById('specHpFill'), vit: document.getElementById('vitals'), ammo: document.getElementById('ammo'), hint: document.getElementById('viewHint') };
+    const se = this.specEl;
+    se.bar.classList.toggle('hidden', !watching);
+    se.vit.classList.toggle('dimmed', !p.alive);
+    se.ammo.classList.toggle('dimmed', !p.alive);
+    se.hint.classList.toggle('hidden', watching);
+    if (watching) {
+      const key = `${sp.idx}|${Math.round(sp.hp)}|${sp.arrows}|${g.player.specEyes ? 1 : 0}`;
+      if (key !== this._specKey) {
+        this._specKey = key;
+        const pool = g.spectatePool(p);
+        const mate = g.ffa || sp.team === p.team;
+        se.who.innerHTML = `${g.player.specEyes ? 'Seeing through' : 'Watching'} <b style="color:${g.ffa ? '#ffe9a8' : g.teamCss(sp.team)}">${g.nameHtml(sp)}</b>${mate ? '' : ' <small>(your team is down)</small>'} <small>· ${pool.findIndex((x) => x === sp) + 1} of ${pool.length} · ➶ ${sp.arrows}</small>`;
+        se.hp.style.width = `${Math.max(0, Math.min(100, sp.hp))}%`;
+        se.hp.style.background = sp.hp > 60 ? '#5fd35a' : sp.hp > 30 ? '#f2c94c' : '#ff5a45';
+      }
+    }
 
     // timers
     if (this.hitTimer > 0) { this.hitTimer -= dt; if (this.hitTimer <= 0) this.el.hit.className = this.el.hit.className.replace('show', ''); }

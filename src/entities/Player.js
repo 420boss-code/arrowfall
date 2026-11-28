@@ -1,12 +1,13 @@
 // Human player controller: input → archer intentions, aiming and the camera rig.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { clamp, lerp, DEG } from '../core/utils.js';
+import { clamp, lerp, wrapAngle, DEG } from '../core/utils.js';
 import { Combat } from '../combat/Combat.js';
 
 const CAM = CONFIG.camera;
 const B = CONFIG.bow;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
+const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 const _e = new THREE.Vector3();
 
 export class Player {
@@ -24,13 +25,17 @@ export class Player {
     this.lookPitch = 0;
     this.camDist = CAM.thirdPersonOffset.z;
     this.spectating = null;
-    this.specYaw = 0;
+    this.specYaw = 0;            // mouse offset around the spectated archer
+    this.specPitch = -0.22;
+    this.specEyes = false;       // V while spectating: see through their eyes
+    this._lmbWas = false; this._rmbWas = false;
   }
 
   update(dt, input) {
     const a = this.archer;
     const g = this.game;
-    if (input.wasPressed('KeyV')) this.firstPerson = !this.firstPerson;
+    // V: first/third person when alive; while spectating it switches to the spectated archer's eyes
+    if (input.wasPressed('KeyV')) { if (a.alive) this.firstPerson = !this.firstPerson; else this.specEyes = !this.specEyes; }
 
     if (this.game.menuOpen) {
       a.moveDir.set(0, 0);
@@ -92,7 +97,19 @@ export class Player {
       a.moveDir.set(0, 0);
       a.drawing = false;
       this.zoom = lerp(this.zoom, 0, clamp(dt * 10, 0, 1));
+      // spectating: the mouse looks around the archer you're watching; click / right-click (or
+      // Space) switch to the next / previous one
+      const s = 0.0022 * this.sensitivity;
+      this.specYaw -= input.mouseDX * s;
+      this.specPitch = clamp(this.specPitch - input.mouseDY * s * (this.invertY ? -1 : 1), -1.1, 0.6);
+      const next = (input.lmb && !this._lmbWas) || input.wasPressed('Space');
+      const prev = input.rmb && !this._rmbWas;
+      if ((next || prev) && a.deathTime > 0.6) {
+        this.spectating = g.spectateCycle(a, this.spectating, next ? 1 : -1);
+        this.specYaw = 0; this.specPitch = -0.22;
+      }
     }
+    this._lmbWas = input.lmb; this._rmbWas = input.rmb;
   }
 
   // Aim from the camera through the crosshair; arrows fly from the bow toward that point.
@@ -135,11 +152,25 @@ export class Player {
       return;
     }
     if (!a.alive) {
-      // spectate: slowly orbit a living teammate (or our corpse)
-      subject = this.spectating && this.spectating.alive ? this.spectating : a;
-      this.specYaw += dt * 0.15;
-      yaw = this.specYaw;
-      pitch = -0.35;
+      // spectate: after a moment on your own body, follow a living archer from behind their
+      // shoulder (the mouse swings the view round), or look through their eyes (V)
+      const s = this.spectating && this.spectating.alive && a.deathTime > 2.2 ? this.spectating : null;
+      subject = s || a;
+      if (s && this.specEyes) {
+        s.eyePos(_e);
+        this._specYawS = lerpAngle(this._specYawS ?? s.yaw, s.yaw, clamp(dt * 12, 0, 1));
+        this._specPitchS = lerp(this._specPitchS ?? s.pitch, s.pitch, clamp(dt * 12, 0, 1));
+        const cpe = Math.cos(this._specPitchS);
+        _f.set(-Math.sin(this._specYawS) * cpe, Math.sin(this._specPitchS), -Math.cos(this._specYawS) * cpe);
+        cam.position.copy(_e).addScaledVector(_f, 0.24); // just in front of their face
+        _t.copy(cam.position).add(_f);
+        cam.lookAt(_t);
+        return;
+      }
+      // follow their facing (smoothly), plus whatever the mouse added
+      this._specBase = lerpAngle(this._specBase ?? subject.yaw, subject.yaw, clamp(dt * 2.5, 0, 1));
+      yaw = this._specBase + this.specYaw + (s ? 0 : a.deathTime * 0.25);
+      pitch = this.specPitch;
     }
     const fp = this.firstPerson && a.alive;
     subject.eyePos(_e);
@@ -159,8 +190,8 @@ export class Player {
       if (a.pickupT > 0) cam.position.y -= Math.sin((1 - a.pickupT / 0.6) * Math.PI) * 0.35;
     } else {
       const off = CAM.thirdPersonOffset;
-      const dist = !a.alive ? 5.5 : lerp(off.z, off.z * 0.7, this.zoom);
-      const side = !a.alive ? 0 : off.x;
+      const dist = !a.alive ? 4.2 : lerp(off.z, off.z * 0.7, this.zoom);
+      const side = !a.alive ? 0.35 : off.x;
       _p.copy(_e).addScaledVector(_r, side);
       _p.y += off.y;
       _t.copy(_p).addScaledVector(_f, -dist);

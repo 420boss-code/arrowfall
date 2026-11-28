@@ -261,9 +261,13 @@ Any host that runs a long-lived Node process with WebSockets will do, for exampl
 | Knife stab (close quarters) | F |
 | Switch first person (default) / third person | V |
 | Scoreboard | Tab |
+| While dead: next / previous archer to watch | Click (or Space) / right-click |
+| While dead: look around them / see through their eyes | Mouse / V |
 | Performance overlay | F3 |
 
 **Ctrl+W:** browsers treat Ctrl+W as "close tab", so holding Ctrl to crouch while walking forwards can close the game. Use **C** instead, or tick **Fullscreen on start** in Settings. Fullscreen turns on the Keyboard Lock API, which captures Ctrl+W in Chromium-based browsers.
+
+**Spectating:** when you fall, the camera stays on your body for a couple of seconds, then follows the teammate nearest to where you fell. If your whole team is down, it follows anyone still standing, and in a free-for-all anyone at all. The camera sits over their shoulder and the mouse swings it round. **V** shows exactly what they see, and click or right-click switches between archers. A bar at the bottom shows whom you're watching, their health and arrows, and how many archers are left to watch. If the archer you're watching falls, it moves on to the next.
 
 **First person** is the default view. Your arms and bow are drawn in a separate pass on top of the world, so they never clip into trees. The string comes back to your cheek as you draw, the view bobs as you walk, the bow kicks on release and drops when you sprint. The HUD shows when you're crouched.
 

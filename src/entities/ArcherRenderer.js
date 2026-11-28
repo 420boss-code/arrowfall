@@ -176,7 +176,9 @@ export class ArcherRenderer {
     return out.copy(s).addScaledVector(dir, a * cosA).addScaledVector(perp, a * sinA);
   }
 
-  update(dt, camPos, hidePlayerHead) {
+  // hidePlayerHead: first person – hide your own head and arms; hideAlso: an archer seen through
+  // their own eyes while spectating, hidden the same way
+  update(dt, camPos, hidePlayerHead, hideAlso = null) {
     this.frame++;
     this.clock = (this.clock || 0) + dt;
     const n = this.archers.length;
@@ -186,7 +188,7 @@ export class ArcherRenderer {
       const far = dx * dx + dz * dz > 90 * 90;
       // simple animation LOD: distant archers animate at half rate
       if (far && (this.frame + i) % 2 === 0) continue;
-      this._animate(a, i, far ? dt * 2 : dt, hidePlayerHead && a.isPlayer);
+      this._animate(a, i, far ? dt * 2 : dt, (hidePlayerHead && a.isPlayer) || a === hideAlso);
     }
     this.boxes.instanceMatrix.needsUpdate = true;
     this.bows.instanceMatrix.needsUpdate = true;

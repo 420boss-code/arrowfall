@@ -234,3 +234,12 @@ button.skills { background: linear-gradient(90deg, #2f6b4f, #3d8a5c); color: #ff
 .skNode.can em { color: #8ff08a; opacity: 1; }
 .skNode.locked { opacity: .5; }
 .skNode.cap { border-width: 2px; }
+
+/* ---- spectating */
+#specBar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(0,0,0,.5); border-radius: 10px; padding: 10px 16px; text-align: center; min-width: 340px; }
+#specWho { font-size: 18px; }
+#specWho small { opacity: .75; font-size: 13px; }
+.specHp { height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; margin: 7px auto 6px; width: 220px; overflow: hidden; }
+#specHpFill { display: block; height: 100%; width: 100%; transition: width .2s; }
+#specKeys { font-size: 12px; opacity: .65; font-weight: 400; }
+.dimmed { opacity: .35; }
