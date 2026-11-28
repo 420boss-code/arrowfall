@@ -89,9 +89,31 @@
         <button>Sign in</button>
         <p id="nwLoginErr" class="nw-login-err"></p>
         <button type="button" id="nwSignupShow" class="nw-link" hidden>New student? Get a code</button>
+        <button type="button" id="nwEmailShow" class="nw-link">Sign in with email instead</button>
         <button type="button" id="nwGuest" class="nw-link" hidden>Continue without a code</button>
         <button type="button" id="nwLoginCancel" class="nw-link">Back to the solver</button>
         <p class="nw-fine">On a shared computer, untick "Keep me signed in".</p>
+      </form>
+      <form id="nwEmailForm" class="nw-login-card" hidden>
+        <h3>Sign in with email</h3>
+        <p>Use the email and password you signed up with.</p>
+        <input id="nwEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email" />
+        <input id="nwEmailPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" />
+        <label class="nw-remember"><input type="checkbox" id="nwEmailRemember" checked /> Keep me signed in on this device</label>
+        <button>Sign in</button>
+        <p id="nwEmailErr" class="nw-login-err"></p>
+        <button type="button" id="nwEmailSignupShow" class="nw-link">No account? Create one with email</button>
+        <button type="button" id="nwEmailBack" class="nw-link">Use a student code instead</button>
+      </form>
+      <form id="nwEmailSignupForm" class="nw-login-card" hidden>
+        <h3>Create an account</h3>
+        <p>Just an email and a password – no confirmation email.</p>
+        <input id="nwNewEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email" />
+        <input id="nwNewPass" type="password" autocomplete="new-password" placeholder="Password (8 characters or more)" aria-label="Password" />
+        <input id="nwNewName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name" />
+        <button>Create account</button>
+        <p id="nwEmailSignupErr" class="nw-login-err"></p>
+        <button type="button" id="nwEmailSignupBack" class="nw-link">I already have an account</button>
       </form>
       <form id="nwSignupForm" class="nw-login-card" autocomplete="off" hidden>
         <h3>Get a student code</h3>
@@ -102,9 +124,9 @@
         <button type="button" id="nwSignupBack" class="nw-link">I already have a code</button>
       </form>
       <div id="nwCodeCard" class="nw-login-card" hidden>
-        <h3>Your student code</h3>
+        <h3 id="nwCodeTitle">Your student code</h3>
         <p class="nw-code" id="nwCodeShow"></p>
-        <p>Write it down or save it somewhere safe. You need it to sign in on another device, and it can't be shown again.</p>
+        <p id="nwCodeNote">Write it down or save it somewhere safe. You need it to sign in on another device, and it can't be shown again.</p>
         <button type="button" id="nwCodeCopy" class="nw-link">Copy code</button>
         <button type="button" id="nwCodeGo">Continue</button>
       </div>

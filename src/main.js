@@ -42,7 +42,7 @@ async function launch(session) {
 const fmtCode = (c) => (c.length === 8 ? `${c.slice(0, 3)} ${c.slice(3)}` : `${c.slice(0, 6)} ${c.slice(6)}`);
 
 function showCard(id) {
-  for (const c of ['nwLoginForm', 'nwSignupForm', 'nwCodeCard']) $(c).hidden = c !== id;
+  for (const c of ['nwLoginForm', 'nwSignupForm', 'nwCodeCard', 'nwEmailForm', 'nwEmailSignupForm']) $(c).hidden = c !== id;
 }
 
 async function showLogin() {
@@ -90,6 +90,43 @@ $('nwSignupForm').addEventListener('submit', async (e) => {
     if (!r.ok) { err.textContent = data.error || 'Could not make a code.'; return; }
     newSession = data;
     $('nwCodeShow').textContent = fmtCode(data.code);
+    showCard('nwCodeCard');
+  } catch {
+    err.textContent = 'Could not reach the server.';
+  }
+});
+// ---- email accounts (the student code stays the main way in)
+const post = (path, body) => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+$('nwEmailShow').addEventListener('click', () => { showCard('nwEmailForm'); $('nwEmailErr').textContent = ''; setTimeout(() => $('nwEmail').focus(), 30); });
+$('nwEmailBack').addEventListener('click', () => { showCard('nwLoginForm'); setTimeout(() => $('nwPass').focus(), 30); });
+$('nwEmailSignupShow').addEventListener('click', () => { showCard('nwEmailSignupForm'); $('nwEmailSignupErr').textContent = ''; $('nwNewEmail').value = $('nwEmail').value; setTimeout(() => $('nwNewEmail').focus(), 30); });
+$('nwEmailSignupBack').addEventListener('click', () => showCard('nwEmailForm'));
+$('nwEmailForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('nwEmailErr');
+  err.textContent = '';
+  try {
+    const r = await post('/api/email/login', { email: $('nwEmail').value, password: $('nwEmailPass').value, remember: $('nwEmailRemember').checked });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = data.error || 'That email and password were not accepted.'; return; }
+    launch(data);
+  } catch {
+    err.textContent = 'Could not reach the server.';
+  }
+});
+$('nwEmailSignupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('nwEmailSignupErr');
+  err.textContent = '';
+  try {
+    const r = await post('/api/email/signup', { email: $('nwNewEmail').value, password: $('nwNewPass').value, name: $('nwNewName').value, remember: $('nwEmailRemember').checked });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = data.error || 'Could not create the account.'; return; }
+    // the account also has a student code: a way back in if the password is forgotten
+    newSession = data;
+    $('nwCodeTitle').textContent = 'Account created';
+    $('nwCodeShow').textContent = fmtCode(data.code);
+    $('nwCodeNote').textContent = 'Your account also has this student code. Keep it somewhere safe: it signs you in if you ever forget your password.';
     showCard('nwCodeCard');
   } catch {
     err.textContent = 'Could not reach the server.';

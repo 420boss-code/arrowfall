@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanName } from '../src/net/protocol.js';
+import { makeAccounts, normaliseEmail, validEmail } from './accounts.js';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data');
 const FILE = path.join(DATA_DIR, 'auth.json');
@@ -102,6 +103,7 @@ export class Auth {
     else if (typeof this.state.guestsOpen !== 'boolean') this.state.guestsOpen = true;
     this.guests = new Map();    // ip -> [timestamps] (rate limit)
     this.guestTimes = [];
+    this.accounts = makeAccounts(this); // email accounts (database or data/auth.json)
     this.signups = new Map();   // ip -> [timestamps] (rate limit)
     this.signupTimes = [];      // all sign-ups in the last hour
     if (notes.length) console.log(notes.join('\n'));
@@ -155,6 +157,85 @@ export class Auth {
   }
 
   setSignup(open) { this.state.signupOpen = !!open; this._save(); }
+
+  // ---------------------------------------------------------------- email accounts
+  // No confirmation email: an address and a password make an account straight away. Sign-up shares
+  // the self sign-up switch and limits; sign-in shares the wrong-guess lockout with student codes.
+  _signupAllowed(ip) {
+    if (!this.state.signupOpen) return { error: 'New accounts are not available right now.', status: 403 };
+    if (this.isBanned(ip)) return { error: 'Access denied.', status: 403 };
+    const now = Date.now(), hour = 3600_000;
+    const mine = (this.signups.get(ip) || []).filter((t) => now - t < hour);
+    this.signupTimes = this.signupTimes.filter((t) => now - t < hour);
+    if (mine.length >= 3) return { error: 'You have made 3 accounts or codes in the last hour – try again later.', status: 429 };
+    if (this.signupTimes.length >= 60) return { error: 'Too many new accounts right now – try again later.', status: 429 };
+    return null;
+  }
+
+  _noteSignup(ip) {
+    const now = Date.now();
+    const mine = (this.signups.get(ip) || []).filter((t) => now - t < 3600_000);
+    mine.push(now); this.signups.set(ip, mine); this.signupTimes.push(now);
+  }
+
+  async _freeNumber() {
+    const used = new Set([...Object.keys(this.state.names).map(Number), ...this.state.revoked, ...this.envRevoked, ...(await this.accounts.numbers())]);
+    for (const s of this.sessions.values()) if (s.player) used.add(s.player);
+    let n;
+    do n = crypto.randomInt(SELF_MIN, SELF_MAX + 1); while (used.has(n));
+    return n;
+  }
+
+  async emailSignup(ip, email, password, label, remember = true) {
+    const blocked = this._signupAllowed(ip);
+    if (blocked) return blocked;
+    email = normaliseEmail(email);
+    if (!validEmail(email)) return { error: 'That doesn\'t look like an email address.', status: 400 };
+    if (typeof password !== 'string' || password.length < 8) return { error: 'Use a password of at least 8 characters.', status: 400 };
+    if (password.length > 200) return { error: 'That password is too long.', status: 400 };
+    if (await this.accounts.get(email)) return { error: 'There is already an account with that email – sign in instead.', status: 409 };
+    const name = cleanName(label, 24, '');
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const n = await this._freeNumber();
+      if (await this.accounts.create({ email, hash: hash(password), player: n, name, at: new Date().toISOString() })) {
+        this._noteSignup(ip);
+        this.state.names[n] = name || 'Email account';
+        this._save();
+        const { token, maxAge } = this.issue({ role: 'player', ip, player: n }, remember);
+        return { role: 'player', player: n, code: playerCode(this.secret, n), token, maxAge };
+      }
+      if (await this.accounts.get(email)) return { error: 'There is already an account with that email – sign in instead.', status: 409 };
+    }
+    return { error: 'Could not create the account – please try again.', status: 500 };
+  }
+
+  async emailLogin(email, password, ip, remember = true) {
+    if (this.isBanned(ip)) return { error: 'Access denied.', status: 403 };
+    const now = Date.now();
+    const at = this.attempts.get(ip) || { count: 0, until: 0 };
+    if (at.until > now) return { error: `Too many attempts – try again in ${Math.ceil((at.until - now) / 1000)} s.`, status: 429 };
+    const rec = typeof password === 'string' && password.length <= 200 ? await this.accounts.get(normaliseEmail(email)) : null;
+    // check a hash either way, so a missing account takes as long as a wrong password
+    const good = check(String(password || ''), rec ? rec.hash : this._dummyHash || (this._dummyHash = hash(crypto.randomBytes(9).toString('hex'))));
+    if (!rec || !good) {
+      at.count++;
+      if (at.count >= 5) at.until = now + 60_000 * Math.min(10, at.count - 4);
+      this.attempts.set(ip, at);
+      return { error: 'That email and password were not recognised.', status: 401 };
+    }
+    if (this.isRevoked(rec.player)) return { error: 'This account has been blocked.', status: 403 };
+    this.attempts.delete(ip);
+    const { token, maxAge } = this.issue({ role: 'player', ip, player: rec.player }, remember);
+    return { role: 'player', player: rec.player, token, maxAge };
+  }
+
+  async setAccountPassword(player, password) {
+    if (typeof password !== 'string' || password.length < 8 || password.length > 200) return 'Use a password of at least 8 characters.';
+    const acc = (await this.accounts.list()).find((a) => a.player === Number(player));
+    if (!acc) return 'No email account has that player number.';
+    await this.accounts.setHash(acc.email, hash(password));
+    return null;
+  }
 
   // ---------------------------------------------------------------- guests
   // A guest gets a one-day session with no player number: they can join games but cannot make

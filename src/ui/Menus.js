@@ -124,6 +124,13 @@ export class Menus {
       try { const r = await this._admin('/api/admin/guests', { open: e.target.checked }); this.admStatus(r.open ? 'Guests can now play without a code.' : 'Guest play switched off: every guest has been logged out.'); this.refreshAdmin(); } catch (err) { this.admStatus(err.message, true); }
     });
     $('admFAdd').addEventListener('click', () => this.addFaction());
+    $('admAccBtn').addEventListener('click', async () => {
+      try {
+        await this._admin('/api/admin/account/password', { player: Number($('admAccNum').value), password: $('admAccPass').value });
+        $('admAccPass').value = '';
+        this.admStatus('Password changed. Tell the player their new password.');
+      } catch (e) { this.admStatus(e.message, true); }
+    });
 
     // ---- friends in the background: presence, party invites, and hearts for friends in your game
     this.friendStatus = {};
@@ -358,6 +365,11 @@ export class Menus {
       $('admCodes').innerHTML = st.codes.length ? st.codes.map((c) => item(
         `<span class="grow">${fmtNum(c.player)} ${escapeHtml(c.name || '')} <code>${c.code.length === 8 ? `${c.code.slice(0, 3)} ${c.code.slice(3)}` : `${c.code.slice(0, 6)} ${c.code.slice(6)}`}</code>${c.revoked ? ` <small class="revoked">${c.permanent ? 'blocked (REVOKED_PLAYERS)' : 'revoked'}</small>` : ''}</span>` +
         (c.permanent ? '' : c.revoked ? `<button class="secondary" data-restore="${c.player}">Restore</button>` : `<button data-revoke="${c.player}">Revoke</button>`))).join('') : '<div class="empty">No player codes created yet.</div>';
+      $('admAccStore').textContent = st.accountStore === 'database'
+        ? 'Stored in your database (DATABASE_URL), so they last through restarts.'
+        : 'Stored in the server\'s own file. On Render\'s free tier that is wiped at every restart – set DATABASE_URL to keep them.';
+      $('admAccounts').innerHTML = (st.accounts || []).length ? st.accounts.map((a) => item(
+        `<span class="grow">${fmtNum(a.player)} ${escapeHtml(a.name || '')} <small>· ${escapeHtml(a.email)} · ${escapeHtml(String(a.at).slice(0, 10))}</small></span>`)).join('') : '<div class="empty">No email accounts yet.</div>';
       $('admBans').innerHTML = st.bans.length ? st.bans.map((b) => item(
         `<span class="grow">${escapeHtml(b.name)} <small>· ${escapeHtml(b.ip)}${b.guestOnly ? ' · guests only' : ''} · ${escapeHtml(b.at.slice(0, 10))}</small></span><button class="secondary" data-unban="${escapeHtml(b.id)}">Unban</button>`)).join('') : '<div class="empty">No bans.</div>';
       const act = (attr, path, label) => $('adminMenu').querySelectorAll(`[${attr}]`).forEach((btn) => btn.addEventListener('click', async () => {

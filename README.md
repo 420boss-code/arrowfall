@@ -91,6 +91,11 @@ The maths page is public. Typing **1+1** asks for a code, and the server sends n
 
 - **Players** each have their own 8-digit **player code**: 3 digits of player number (001–999) and a 5-digit check, e.g. `007 70397`. Codes are calculated from the secret `CODE_SECRET` rather than stored, so they keep working on hosts whose disk is wiped on restart. The same number always gives the same code; changing `CODE_SECRET` changes every code.
 - **Anyone can make their own code:** the login card has a **New here? Get your own code** button. Self-made codes are 11 digits (a 6-digit player number plus the 5-digit check, e.g. `473040 71934`), and the new player is logged straight in. Each address can make 3 codes an hour, with at most 60 an hour overall. While the server runs, every number is different. After a restart, a repeat is very unlikely but possible, because nothing is stored. The admin can switch sign-up off in the admin panel; setting `ALLOW_SIGNUP=0` keeps it closed at every start.
+- **Email accounts:** the student code stays the main way in, but the sign-in card also has **Sign in with email instead**. **Create one with email** makes an account from an email address and a password (8 characters or more), with no confirmation email, and signs you straight in.
+  - Each account gets its own player number, so friends, invites, bans and revoking work as for codes.
+  - Each account also gets a student code, shown once at sign-up as a way back in if you forget the password. The admin can also set a new password from the admin panel, where accounts are listed with their emails partly hidden.
+  - Sign-up shares the self sign-up switch and limits; sign-in shares the wrong-guess lockout.
+  - **Where accounts are kept:** with `DATABASE_URL` set to a PostgreSQL database (for example a free Neon or Supabase database), they're kept there and survive restarts. Without it, they're saved in `data/auth.json`, which **Render's free tier wipes whenever the service restarts or sleeps**. So on Render, connect a database before relying on email accounts.
 - **Guests** can choose **Continue without a code** on the sign-in card. A guest gets a one-day session with no player number: they can play offline, join public servers and join parties by code, but cannot start servers or parties, or use friends. Each address can start 10 guest sessions an hour, with at most 300 an hour overall. Guest play starts switched on; setting `ALLOW_GUESTS=0` keeps it off at every start.
 - **The admin** logs in with the admin password: a 5-letter word and 2 digits, e.g. `otter58`. This adds an **Admin panel** to the start and pause menus, where the admin can:
   - **Create player codes:** pick a number (the next free one is suggested) and an optional name, then hand the code to that player.
@@ -111,6 +116,7 @@ The maths page is public. Typing **1+1** asks for a code, and the server sends n
 | `REVOKED_PLAYERS` | Optional: player numbers blocked for good, e.g. `7,12` |
 | `ALLOW_SIGNUP` | `0` closes self sign-up at every start; otherwise it starts open |
 | `ALLOW_GUESTS` | `0` switches guest play off at every start; otherwise it starts on |
+| `DATABASE_URL` | Optional: a PostgreSQL connection string; email accounts are kept there so they survive restarts |
 | `DATA_DIR` | Optional: where admin-panel changes are saved |
 
 Changes made in the admin panel (names, revocations, factions, admin password) are saved to `data/auth.json`, which Render's free tier wipes on every restart. Player codes themselves are never lost. For a block that must survive restarts, add the number to `REVOKED_PLAYERS`.

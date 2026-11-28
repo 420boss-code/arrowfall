@@ -134,6 +134,12 @@ function onlinePlayers() {
   return out;
 }
 
+// a***@example.com: enough for the admin to tell accounts apart
+function maskEmail(e) {
+  const [user, domain] = String(e).split('@');
+  return `${user.slice(0, 1)}${'*'.repeat(Math.max(1, Math.min(6, user.length - 1)))}@${domain || ''}`;
+}
+
 function findPlayer(key) { return onlinePlayers().find((p) => p.key === key) || null; }
 
 // ------------------------------------------------------------------ party invites
@@ -204,6 +210,20 @@ async function api(req, res, p, ip, sess) {
     res.setHeader('Set-Cookie', auth.cookie(r.token, isSecure(req), r.maxAge));
     return json(res, 201, { role: r.role, player: r.player, code: r.code, factions: auth.state.factions });
   }
+  if (p === '/api/email/signup' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const r = await auth.emailSignup(ip, body.email, body.password, body.name, body.remember !== false);
+    if (r.error) return json(res, r.status, { error: r.error });
+    res.setHeader('Set-Cookie', auth.cookie(r.token, isSecure(req), r.maxAge));
+    return json(res, 201, { role: r.role, player: r.player, code: r.code, factions: auth.state.factions });
+  }
+  if (p === '/api/email/login' && req.method === 'POST') {
+    const body = (await bodyJson(req)) || {};
+    const r = await auth.emailLogin(body.email, body.password, ip, body.remember !== false);
+    if (r.error) return json(res, r.status, { error: r.error });
+    res.setHeader('Set-Cookie', auth.cookie(r.token, isSecure(req), r.maxAge));
+    return json(res, 200, { role: r.role, player: r.player, factions: auth.state.factions });
+  }
   if (p === '/api/signup-status') return json(res, 200, { open: auth.state.signupOpen, guests: auth.state.guestsOpen });
   if (p === '/api/guest' && req.method === 'POST') {
     const body = (await bodyJson(req)) || {};
@@ -269,6 +289,8 @@ async function api(req, res, p, ip, sess) {
       signupOpen: auth.state.signupOpen,
       nextNumber: auth.suggestNumber(),
       guestsOpen: auth.state.guestsOpen,
+      accountStore: auth.accounts.kind,
+      accounts: (await auth.accounts.list()).map((a) => ({ player: a.player, name: a.name, email: maskEmail(a.email), at: a.at })),
     });
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'Use POST.' });
@@ -279,6 +301,10 @@ async function api(req, res, p, ip, sess) {
       if (err) return json(res, 400, { error: err });
       sess.gen = auth.state.adminGen; // keep the admin who made the change logged in
       return json(res, 200, { ok: true, note: 'Other admin sessions have been logged out. It lasts until the server restarts; set ADMIN_PASSWORD on your host to keep it.' });
+    }
+    case '/api/admin/account/password': {
+      const err = await auth.setAccountPassword(body.player, body.password);
+      return err ? json(res, 400, { error: err }) : json(res, 200, { ok: true });
     }
     case '/api/admin/signup': auth.setSignup(body.open); return json(res, 200, { ok: true, open: auth.state.signupOpen });
     case '/api/admin/guests': {

@@ -13,6 +13,7 @@
     "build:static": "VITE_OFFLINE=1 vite build && node scripts/zip-static.mjs"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "three": "^0.187.0",
     "ws": "^8.23.0"
   },
