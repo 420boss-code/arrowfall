@@ -123,7 +123,7 @@ async function prepare(scene, file, kind) {
     parts.push({ geo, src: mat });
   }
   // keep the instanced forest affordable: cap detail near, and build a coarse distant version
-  const cap = kind === 'bush' ? F.modelMaxTrisBush : kind === 'grass' ? F.modelMaxTrisGrass : F.modelMaxTris;
+  const cap = kind === 'bush' ? F.modelMaxTrisBush : kind === 'grass' ? F.modelMaxTrisGrass : kind === 'pine' ? F.modelMaxTrisPine : F.modelMaxTris;
   const capKeep = Math.min(1, cap / total);
   return {
     width: Math.max(size.x, size.z) / h,

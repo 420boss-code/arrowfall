@@ -21,7 +21,8 @@ export const CONFIG = {
     rocksInField: 6,
     logsInField: 2,
     fernCount: 9000,       // decorative ferns across the forest floor
-    modelMaxTris: 800,     // loaded (e.g. Meshy) tree models are simplified to at most this many triangles
+    modelMaxTris: 800,     // loaded tree models are simplified to at most this many triangles
+    modelMaxTrisPine: 1500, // …except the pine, a clean hand-made low-poly mesh (about 1,480) kept whole
     modelMaxTrisBush: 300, // …and bushes to this many
     modelMaxTrisGrass: 60, // …and a grass clump to this many (it is repeated thousands of times)
     modelLodFraction: 0.2, // distant version keeps this share of the triangles
