@@ -389,6 +389,7 @@ export class Game {
     if (this.net) { const n = this.net; this.net = null; n.close(); }
     this.role = 'offline';
     this.menuOpen = false;
+    if (this.hud) this.hud.toggleBushCredit(false);
     this.state = 'menu';
     this.input.enabled = false;
     this.input.unlock();
@@ -495,6 +496,18 @@ export class Game {
       if (d < bd) { bd = d; best = a; }
     }
     return best;
+  }
+
+  // Arrows (on the ground or on a fallen archer) within reach, as the pick-up prompt counts them.
+  lootNear(archer) {
+    const corpse = this.nearestLootableCorpse(archer, A.pickupRadius);
+    return this.projectiles.countPickupsNear(archer.pos, A.pickupRadius) + (corpse ? corpse.arrows : 0);
+  }
+
+  // The credited bush model (when it is loaded) beside this archer, or null.
+  creditBushNear(archer) {
+    if (!this.forest || !this.forest.models || !(this.forest.models.bush || []).length) return null;
+    return this.forest.bushNear(archer.pos.x, archer.pos.z, CONFIG.forest.bushReach);
   }
 
   tryPickup(archer) {

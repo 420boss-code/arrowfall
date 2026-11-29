@@ -35,6 +35,14 @@ export class HUD {
 
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
 
+  // E beside a bush: the model's CC-BY credit, with links (Esc frees the mouse to click them).
+  toggleBushCredit(show = !this.bushCreditOpen, bush = null) {
+    this.bushCreditOpen = show;
+    this.creditBush = show ? bush : null;
+    const el = document.getElementById('bushCredit');
+    if (el) el.classList.toggle('show', show);
+  }
+
   centre(msg, seconds = 2.5) {
     this.el.centre.innerHTML = msg;
     this.centreTimer = seconds;
@@ -131,10 +139,14 @@ export class HUD {
       const corpse = g.nearestLootableCorpse(p, CONFIG.archer.pickupRadius);
       if (p.arrows >= CONFIG.archer.maxArrows && (n || corpse)) prompt = 'Quiver full';
       else if (n || corpse) prompt = `E – pick up ${n + (corpse ? corpse.arrows : 0)} arrow${n + (corpse ? corpse.arrows : 0) === 1 ? '' : 's'}`;
+      else if (g.creditBushNear(p)) prompt = this.bushCreditOpen ? '' : 'E – about this bush';
     } else if (!g.roundOver) {
       prompt = g.mode === 'kotf' ? `Respawning in ${Math.max(0, Math.ceil(p.respawnAt - g.time))}…` : '';
     }
     this._set('prompt', this.el.prompt, 'text', prompt);
+    // the bush credit card closes when you walk away from the bush
+    const cb = this.creditBush;
+    if (this.bushCreditOpen && (!p.alive || !cb || Math.hypot(cb.x - p.pos.x, cb.z - p.pos.z) - cb.r > CONFIG.forest.bushReach + 1)) this.toggleBushCredit(false);
 
     // spectating: who you're watching, their health and arrows
     const sp = g.player.spectating;

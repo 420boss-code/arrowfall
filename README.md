@@ -39,7 +39,7 @@ MESHY_API_KEY=your-key node scripts/meshy-props.mjs --yes
 
 The game can use AI-generated tree models from [Meshy](https://www.meshy.ai) instead of its built-in trees. Put GLB files in `public/models/trees/` (`pine_1.glb`, `broadleaf_1.glb`, `bush_1.glb` and so on) and they replace the matching built-in trees and bushes. Anything missing keeps the built-in version.
 
-**Included models.** `public/models/trees/` holds a low-poly pine converted from the owner's own `PineTree1.blend` with Blender, plus a Meshy oak and grass clump (see `CREDITS.md` there for the details). The pine is kept whole (its own cap, `modelMaxTrisPine`, is 1,500 triangles); other tree models are simplified to 800. Bushes use the built-in model. The Meshy grass is scattered through the built-in grass rather than replacing it, so the field stays dense.
+**Included models.** `public/models/trees/` holds a low-poly pine converted from the owner's own `PineTree1.blend` with Blender, plus a Meshy oak and grass clump (see `CREDITS.md` there for the details). Every bush is [Bush](https://poly.pizza/m/d6STyhH76Qe) by [Jarlan Perez](https://poly.pizza/u/Jarlan%20Perez) [CC-BY] via Poly Pizza; press **E** beside one in the game to see this credit (Esc frees the mouse to click its links). Arrows on the ground take priority: E picks those up first. The pine is kept whole (its own cap, `modelMaxTrisPine`, is 1,500 triangles); other tree models are simplified to 800. The Meshy grass is scattered through the built-in grass rather than replacing it, so the field stays dense.
 
 **Generating more.** Creating a Meshy API key needs a paid Meshy plan. In a cloud session where the key is injected by a network proxy, run the script with `NODE_USE_ENV_PROXY=1` so Node's `fetch` uses the proxy. Each model costs about 30 credits (20 for the mesh, 10 for the texture). Run the script on your own machine; it shows the plan and cost and spends nothing until you add `--yes`:
 
@@ -288,7 +288,7 @@ Any host that runs a long-lived Node process with WebSockets will do, for exampl
 | Jump | Space |
 | Draw / loose | Hold / release left mouse |
 | Zoom while drawing | Right mouse |
-| Pick up arrows (ground, trees, fallen archers) | E |
+| Pick up arrows (ground, trees, fallen archers); beside a bush with no arrows about, show the bush model's credit | E |
 | Bandage (kneel to heal; moving, drawing or being hit interrupts) | Q |
 | Knife stab (close quarters) | F |
 | Switch first person (default) / third person | V |

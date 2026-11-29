@@ -23,7 +23,8 @@ export const CONFIG = {
     fernCount: 9000,       // decorative ferns across the forest floor
     modelMaxTris: 800,     // loaded tree models are simplified to at most this many triangles
     modelMaxTrisPine: 1500, // …except the pine, a clean hand-made low-poly mesh (about 1,480) kept whole
-    modelMaxTrisBush: 300, // …and bushes to this many
+    modelMaxTrisBush: 400, // …and bushes to this many (the Poly Pizza bush has 368, kept whole)
+    bushReach: 1.4,        // E shows a bush's model credit within this distance of its edge
     modelMaxTrisGrass: 60, // …and a grass clump to this many (it is repeated thousands of times)
     modelLodFraction: 0.2, // distant version keeps this share of the triangles
     modelLodDistance: 55,  // loaded models switch to the distant version sooner than built-in trees

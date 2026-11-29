@@ -70,7 +70,12 @@ export class Player {
       a.sprinting = wantSprint && fwd > 0 && !a.crouching && !a.drawing && a.stamina > (a.sprinting ? 0 : 8);
       if (input.wasPressed('Space') && a.jump()) g.audio.footstep(g.surfaceAt(a.pos), 1.2, true);
 
-      if (input.wasPressed('KeyE')) g.tryPickup(a);
+      if (input.wasPressed('KeyE')) {
+        // E is the interact key: arrows first, otherwise the credit of the bush you're standing by
+        const bush = !g.lootNear(a) && g.creditBushNear(a);
+        if (bush) g.hud.toggleBushCredit(!g.hud.bushCreditOpen, bush);
+        else g.tryPickup(a);
+      }
       if (input.wasPressed('KeyQ')) g.requestBandage();
       if (input.wasPressed('KeyF')) g.requestStab();
 

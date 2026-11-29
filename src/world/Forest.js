@@ -124,6 +124,16 @@ export class Forest {
     this._addObstacle({ kind: K_BUSH, x, y: y + b.h * 0.5, z, r: r * 0.95 });
   }
 
+  // The nearest bush whose edge is within `reach` of (x, z), or null (used for E – about this bush).
+  bushNear(x, z, reach) {
+    let best = null, bd = Infinity;
+    for (const b of this.bushes) {
+      const d = Math.hypot(b.x - x, b.z - z) - b.r;
+      if (d < reach && d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
   _addObstacle(o) {
     const idx = this.obstacles.length;
     this.obstacles.push(o);
