@@ -29,6 +29,7 @@ import { propGeometries } from '../world/propModels.js';
 import { mapProfile, cleanMapId, MAPS } from '../world/maps.js';
 import { WORLD_UNIFORMS } from '../world/foliage.js';
 import { Snowfall, candyCaneGeometry } from '../world/christmas.js';
+import { PostFX } from '../world/PostFX.js';
 import { doctrineFor } from '../ai/doctrines.js';
 import { Market, EARN } from '../ui/Market.js';
 import { SkillTree } from '../ui/SkillTree.js';
@@ -110,6 +111,7 @@ export class Game {
       this.input.onUnlock = () => { if (this.state === 'playing') this.pause(); };
       this.player = new Player(this, this.teams.blue[0], this.camera);
       this.viewModel = new ViewModel(this, this.props);
+      this.postfx = new PostFX(this.renderer, this.scene, this.camera);
       this.projectiles.listener = this.player.archer;
       this.hud = new HUD(this);
       this.minimap = new Minimap(document.getElementById('minimap'), this);
@@ -147,6 +149,7 @@ export class Game {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (this.postfx) this.postfx.setSize(window.innerWidth, window.innerHeight);
   }
 
   // ------------------------------------------------------------------ maps
@@ -195,6 +198,7 @@ export class Game {
     this.archerRenderer.setKnifeStyle(xmas, cane);
     if (this.headless) return;
     this.viewModel.setKnifeStyle(xmas, cane);
+    if (this.postfx && this.postfx.level) this.postfx.applyToWorld(this); // new sun and ground: shadows, filtering, grade
     if (xmas && !this.snowfall) this.snowfall = new Snowfall(this.scene);
     if (!xmas && this.snowfall) { this.snowfall.dispose(); this.snowfall = null; }
   }
@@ -1216,6 +1220,7 @@ export class Game {
       ad.cooldown = 2;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.graphics.pixelRatioCap) * ad.scale);
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.postfx.setSize(window.innerWidth, window.innerHeight);
     }
   }
 
@@ -1228,7 +1233,7 @@ export class Game {
     this.update(dt);
     this.renderer.info.autoReset = false; // count both passes (world + first-person view model)
     this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
+    this.postfx.render(rawDt);
     this.viewModel.render(this.renderer, this.camera);
     const cpu = performance.now() - t0;
     const p = this.perf;

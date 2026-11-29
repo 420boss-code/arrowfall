@@ -15,6 +15,7 @@ export const SCHEMA = [
   ['firstPerson', 'Start in first person', 'check', CONFIG.camera.startFirstPerson],
   ['fullscreen', 'Fullscreen on start (locks Ctrl+W)', 'check', false],
   ['h', 'Graphics'],
+  ['quality', 'Graphics quality', 'select', 'high', { options: [['low', 'Low – fastest'], ['medium', 'Medium – glow and colour'], ['high', 'High – smooth edges, soft shadows'], ['ultra', 'Ultra – sharpest shadows, full glow']] }],
   ['shadows', 'Shadows', 'check', true],
   ['resolution', 'Render resolution', 'select', 'auto', { options: [['auto', 'Automatic (keeps 60 fps)'], ['1', 'Full'], ['0.75', 'Three quarters'], ['0.5', 'Half']] }],
   ['deathParticles', 'Death particles', 'check', true],
@@ -61,6 +62,7 @@ export function applySettings(game, s) {
   if (s.resolution !== 'auto') game.adaptive = { scale, cooldown: 2 };
   game.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.graphics.pixelRatioCap) * scale);
   game.renderer.setSize(window.innerWidth, window.innerHeight);
+  if (game.postfx) { game.postfx.setQuality(s.quality, game); game.postfx.setSize(window.innerWidth, window.innerHeight); }
   if (game.hud) { game.hud.showPerf = s.showPerf; game.hud.el.perf.classList.toggle('hidden', !s.showPerf); }
 }
 

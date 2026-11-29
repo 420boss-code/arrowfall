@@ -132,6 +132,10 @@ Online, one always-on public server, **Frostholm**, runs Christmas Wood, and the
 
 How it works: `src/world/maps.js` holds each map's overrides on `CONFIG.map` and `CONFIG.forest`; `Game.setMap()` rebuilds the terrain, forest, herbs and minimap between matches (the server runs many rooms at once, so the shared config is never changed). The snow, lights, snowmen, snowfall and candy cane are built in code in `src/world/christmas.js`; the snow on the foliage is a shader switch shared by every wind-swayed material. Christmas Wood draws fewer triangles than Greenwood (about 1.0 million against 1.3 million from the same spot).
 
+## Unity version (starter)
+
+`unity/` holds a starter Unity 6 (URP) project. It is a first-person archery range on the real Greenwood map, grown from the same seed (the same 3,208 trees and 1,917 bushes), with the same Minecraft-style bow, training dummies and post-processing. It isn't the full game: there are no bots or online play yet. See [`unity/README.md`](unity/README.md) for the steps to open it in Unity Hub.
+
 ## Match sizes
 
 The start menu and the party menu both offer **Free-for-all, 5 v 5, 10 v 10, 20 v 20 or Custom**.
@@ -322,6 +326,21 @@ Archers, bows and the field have a blocky pixel-art style, all original to Arrow
 - **Field:** grass tufts are crossed pixel-art quads that still sway in the wind. The wildflowers are pixel sprites, and the ground has a 16-pixel tile per metre over its colours.
 
 The trees, rocks and logs keep their earlier look.
+
+**Graphics quality** (Settings ▸ Graphics quality; `src/world/PostFX.js`). Low draws straight to the screen, as the game always did. Medium and up draw the world into an HDR buffer and add:
+
+- **Bloom.** Anything brighter than white glows: the sun, the Christmas fairy lights and stars, the herbs' berries and sparkles.
+- **Filmic tone mapping and a colour grade**, with a touch more contrast and colour, cool shadows, warm highlights and a soft vignette. Christmas Wood gets a cooler grade and stronger glow.
+- **Soft-edged shadows**, with larger, sharper shadow maps and a longer shadow reach at higher levels, and sharper ground textures at a slant (anisotropic filtering).
+
+| Level | Glow | Smooth edges (MSAA) | Shadow map | Shadow reach |
+|---|---|---|---|---|
+| Low | – | browser default | 1024 | 60 m |
+| Medium | half resolution | – | 2048 | 70 m |
+| High (default) | half resolution | 4× | 2048 | 80 m |
+| Ultra | full resolution | 4× | 4096 | 110 m |
+
+The sky is a shader now: a sun with a halo, clouds that drift across it (lit from the sun's side, and thicker and greyer on Christmas Wood), and twinkling stars at the Christmas dusk. It tone-maps itself, so it looks the same at every level. The first-person bow is drawn on top after the effects, as before, and automatic render resolution still works.
 
 **Menus and HUD.** A modern, playful interface (`src/ui/styles.css`): frosted-glass panels, chunky buttons that press down when clicked, toggle switches, and keycaps for the controls. The start menu has two columns: the logo, Play online and big tiles for the marketplace, skill tree, friends and settings on the left; the bot-battle setup with a big Play button on the right. Short option lists (map, mode, difficulty, who can join) are tap-to-pick chips (`src/ui/segmented.js`); the real `<select>` stays underneath, so keyboard users and code still use it. The HUD uses rounded pills and cards, and the kill feed slides in. Headings, buttons and numbers use Fredoka and the text uses Nunito, both bundled from `@fontsource` (Open Font Licence), so they also work in the offline edition. Only the menu panels blur what's behind them; in-game elements don't, because re-blurring the moving 3D scene every frame costs frame rate. Animations respect the system's reduced-motion setting.
 

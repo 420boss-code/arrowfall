@@ -183,17 +183,62 @@ export class Terrain {
     }
   }
 
+  // Sky dome: gradient, a sun with a halo (bright enough to bloom), drifting fbm clouds lit from the
+  // sun's side, and twinkling stars on the dusk map. Colours are linear and the shader tone-maps
+  // itself, so it looks the same with or without post-processing.
   _buildSky() {
-    const geo = new THREE.SphereGeometry(300, 24, 12);
+    const geo = new THREE.SphereGeometry(300, 32, 16);
+    const snowy = this.snowy;
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
-        top: { value: new THREE.Color(this.snowy ? 0x33507f : 0x5d93d6) },
+        top: { value: new THREE.Color(snowy ? 0x1d3160 : 0x3f7fd6) },
         horizon: { value: new THREE.Color(0xcfe0e8) },
+        sunDir: { value: new THREE.Vector3(0, 1, 0) },
+        sunColour: { value: new THREE.Color(snowy ? 0xffa060 : 0xfff2d8) },
+        uTime: WORLD_UNIFORMS.uTime,
+        cover: { value: snowy ? 0.42 : 0.56 },        // lower = more cloud
+        cloudTint: { value: new THREE.Color(snowy ? 0x8d97ad : 0xf4f6fa) },
+        stars: { value: snowy ? 1 : 0 },
       },
-      vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; varying vec3 vP;
-        void main(){ float h = clamp(vP.y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.6)), 1.0); }`,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `
+        uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunColour; uniform float uTime;
+        uniform float cover; uniform vec3 cloudTint; uniform float stars;
+        varying vec3 vP;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+        }
+        float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+        void main() {
+          vec3 d = normalize(vP);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(horizon, top, pow(h, 0.5));
+          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          // stars (dusk map): a sparse twinkling field, fading towards the horizon
+          if (stars > 0.0 && d.y > 0.0) {
+            vec2 g = floor(vec2(atan(d.z, d.x) * 180.0, d.y * 260.0));
+            float s = step(0.996, hash(g)) * (0.6 + 0.4 * sin(uTime * 2.0 + hash(g + 3.0) * 30.0));
+            col += vec3(s * stars * smoothstep(0.05, 0.4, d.y) * 1.6);
+          }
+          // clouds: noise projected on a flat layer above, drifting with time
+          float c = 0.0;
+          if (d.y > 0.0) {
+            vec2 uv = d.xz / (d.y + 0.15) * 0.75 + vec2(uTime * 0.006, uTime * 0.0025);
+            float n = fbm(uv * 1.4);
+            c = smoothstep(cover, cover + 0.3, n) * smoothstep(0.0, 0.2, d.y);
+            float lit = 0.55 + 0.45 * pow(sd, 3.0) + 0.25 * smoothstep(cover + 0.1, cover + 0.4, n);
+            vec3 cloud = cloudTint * lit + sunColour * pow(sd, 8.0) * 0.6;
+            col = mix(col, cloud, c * 0.88);
+          }
+          // the sun and its glow, dimmed by cloud in front of it
+          col += sunColour * (pow(sd, 1400.0) * 30.0 + pow(sd, 90.0) * 1.2 + pow(sd, 6.0) * 0.18) * (1.0 - c * 0.85);
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
     });
     this.sky = new THREE.Mesh(geo, mat);
     this.sky.renderOrder = -1;
@@ -245,11 +290,12 @@ export class Terrain {
     this.sun.intensity = lerp(at.sunField, at.sunForest, f);
     this.sky.material.uniforms.horizon.value.copy(this.scene.fog.color);
     // shadow camera follows the focus point, snapped to texels to avoid shimmering
-    const snap = CONFIG.graphics.shadowArea / CONFIG.graphics.shadowMapSize * 4;
+    const snap = (this.shadowArea || CONFIG.graphics.shadowArea) / (this.shadowMapSize || CONFIG.graphics.shadowMapSize) * 4;
     const fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
     this.sun.target.position.set(fx, 0, fz);
     this.sun.position.set(fx + this.sunDir.x * 80, this.sunDir.y * 80, fz + this.sunDir.z * 80);
     this.sky.position.set(focus.x, 0, focus.z);
+    this.sky.material.uniforms.sunDir.value.copy(this.sunDir);
   }
 }
 

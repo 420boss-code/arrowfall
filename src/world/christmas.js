@@ -78,7 +78,7 @@ export function fairyLightMaterial() {
     `);
     sh.fragmentShader = 'varying float vTw;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
-      diffuseColor.rgb *= 0.45 + vTw * 1.05;
+      diffuseColor.rgb *= 0.7 + vTw * 2.6;   // brighter than white at their peak, so they glow (bloom)
     `);
   };
   bulbMat.customProgramCacheKey = () => 'fairy-lights';
