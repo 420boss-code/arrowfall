@@ -34,10 +34,12 @@ export class Menus {
     this.returnTo = 'startMenu';
 
     // ---- start menu (offline)
+    if (store('arrowfall-map') === 'christmas') $('optMap').value = 'christmas';
     this.offlineLayout = new LayoutPicker($('optLayout'), { bots: false, initial: store('arrowfall-layout') || '20v20', onChange: (v) => lockModeForFfa($('optMode'), v.type === 'ffa') });
     $('btnStart').addEventListener('click', () => {
       store('arrowfall-layout', this.offlineLayout.preset);
-      const opts = { mode: $('optMode').value, difficulty: $('optDiff').value, friendlyFire: $('optFF').checked, layout: this.offlineLayout.value };
+      store('arrowfall-map', $('optMap').value);
+      const opts = { mode: $('optMode').value, difficulty: $('optDiff').value, friendlyFire: $('optFF').checked, layout: this.offlineLayout.value, map: $('optMap').value };
       // AI factions: you fight on Blue, for whichever side you chose
       const fac = $('optFactions').value;
       if (fac !== 'off') opts.factions = { blue: fac, red: $('optEnemy').value };
@@ -478,7 +480,7 @@ export class Menus {
       const list = await res.json();
       if (!list.length) { body.innerHTML = '<tr><td colspan="6">No public servers right now – start one below.</td></tr>'; return; }
       body.innerHTML = list.map((s) => `<tr>
-        <td><b>${escapeHtml(s.name)}</b></td>
+        <td><b>${escapeHtml(s.name)}</b>${s.map === 'christmas' ? ' <span class="mapTag">❄ Christmas</span>' : ''}</td>
         <td>${escapeHtml(s.layout || '20 v 20')}</td>
         <td>${s.ffa ? 'Free-for-all' : MODE_NAMES[s.mode] || escapeHtml(s.mode)}${s.ff && !s.ffa ? ' · FF' : ''}</td>
         <td>${DIFF_NAMES[s.difficulty] || escapeHtml(s.difficulty)}</td>
@@ -497,6 +499,7 @@ export class Menus {
       name: $('newName').value.trim() || (party ? `${this.playerName()}'s party` : `${this.playerName()}'s server`),
       mode: layout.type === 'ffa' ? 'tdm' : $('newMode').value,
       difficulty: $('newDiff').value,
+      map: $('newMap').value,
       friendlyFire: $('newFF').checked,
       isPublic: !party,
       party,

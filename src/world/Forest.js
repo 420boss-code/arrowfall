@@ -5,9 +5,9 @@ import { CONFIG } from '../config.js';
 import { mulberry32, segmentSphere, segmentVerticalCapsule, clamp } from '../core/utils.js';
 import { mergeSimple } from './Terrain.js';
 import { pineGeometry, broadleafGeometry, trunkGeometry, bushGeometry, fernGeometry, windMaterial, addWind } from './foliage.js';
+import { mapProfile } from './maps.js';
+import { snowmanGeometry, snowmanMaterial, fairyLightGeometry, fairyLightMaterial, LIGHT_COLOURS, radialProfile } from './christmas.js';
 
-const F = CONFIG.forest;
-const M = CONFIG.map;
 const CELL = 5;
 
 // Obstacle kinds
@@ -30,13 +30,16 @@ function jitter(geo, rand, amt) {
 }
 
 export class Forest {
-  constructor(scene, terrain, { visual = true, models = null } = {}) {
+  constructor(scene, terrain, { visual = true, models = null, profile = null } = {}) {
+    this.profile = profile || terrain.profile || mapProfile('classic');
+    this.F = this.profile.F;
+    this.M = this.profile.M;
     this.models = models || {};
     this.scene = scene;
     this.terrain = terrain;
-    this.rand = mulberry32(M.seed + 3);
-    this.half = M.size / 2;
-    this.gridN = Math.ceil(M.size / CELL);
+    this.rand = mulberry32(this.M.seed + 3);
+    this.half = this.M.size / 2;
+    this.gridN = Math.ceil(this.M.size / CELL);
     this.grid = Array.from({ length: this.gridN * this.gridN }, () => []);
     this.obstacles = []; // {kind, x, y, z, r, top}
     this.mark = new Uint32Array(0);
@@ -46,7 +49,10 @@ export class Forest {
     this.spawnPoints = { red: [], blue: [] };
     this._makeSpawnPoints();
     this._place();
+    this.snowmen = [];
+    if (this.profile.christmas) this._placeSnowmen(this.profile.snowmen || 40);
     if (visual) this._buildMeshes();
+    if (visual && this.snowmen.length) this._buildSnowmen();
     this._buildProps();
     this.mark = new Uint32Array(this.obstacles.length);
   }
@@ -75,16 +81,16 @@ export class Forest {
 
   _place() {
     const rand = this.rand;
-    const sp = F.treeSpacing;
+    const sp = this.F.treeSpacing;
     const lim = this.half - 2;
     for (let gx = -lim; gx < lim; gx += sp) {
       for (let gz = -lim; gz < lim; gz += sp) {
         const x = gx + (rand() - 0.5) * sp * 0.9;
         const z = gz + (rand() - 0.5) * sp * 0.9;
         const ff = this.terrain.forestFactor(x, z);
-        if (rand() > F.treeDensity * Math.pow(ff, 2)) {
+        if (rand() > this.F.treeDensity * Math.pow(ff, 2)) {
           // occasional bush in the space instead
-          if (ff > 0.5 && rand() < F.bushDensity * 0.6) this._addBush(x + 1, z - 1);
+          if (ff > 0.5 && rand() < this.F.bushDensity * 0.6) this._addBush(x + 1, z - 1);
           continue;
         }
         if (this._nearSpawn(x, z, 2.2)) continue;
@@ -107,7 +113,7 @@ export class Forest {
         } else {
           this._addObstacle({ kind: K_SPHERE, x, y: canopyY + canopyH * 0.05, z, r: canopyW * 0.42, canopy: true });
         }
-        if (rand() < F.bushDensity) this._addBush(x + (rand() - 0.5) * 3, z + (rand() - 0.5) * 3);
+        if (rand() < this.F.bushDensity) this._addBush(x + (rand() - 0.5) * 3, z + (rand() - 0.5) * 3);
       }
     }
   }
@@ -134,6 +140,79 @@ export class Forest {
     return best;
   }
 
+  // Snowmen (Christmas map): solid cover scattered through the wood, clear of trees and spawns.
+  _placeSnowmen(count) {
+    const rand = mulberry32(this.M.seed + 555);
+    const lim = this.half - 12;
+    for (let tries = 0; this.snowmen.length < count && tries < count * 40; tries++) {
+      const x = (rand() - 0.5) * 2 * lim, z = (rand() - 0.5) * 2 * lim;
+      if (this._nearSpawn(x, z, 7)) continue;
+      let blocked = false;
+      this._query(x - 2, z - 2, x + 2, z + 2, (o) => { if (!o.canopy && Math.hypot(o.x - x, o.z - z) < o.r + 1.3) blocked = true; });
+      if (blocked || this.snowmen.some((m) => Math.hypot(m.x - x, m.z - z) < 9)) continue;
+      const s = 0.95 + rand() * 0.25, y = this.terrain.height(x, z);
+      const sm = { x, y, z, s, rot: rand() * Math.PI * 2 };
+      this.snowmen.push(sm);
+      this._addObstacle({ kind: K_SPHERE, x, y: y + 0.5 * s, z, r: 0.62 * s, solid: true, snowman: true });
+      this._addObstacle({ kind: K_SPHERE, x, y: y + 1.2 * s, z, r: 0.45 * s, solid: true, snowman: true });
+    }
+  }
+
+  _buildSnowmen() {
+    const mesh = new THREE.InstancedMesh(snowmanGeometry(), snowmanMaterial(), this.snowmen.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    this.snowmen.forEach((sm, i) => {
+      q.setFromAxisAngle(up, sm.rot);
+      m.compose(new THREE.Vector3(sm.x, sm.y - 0.04, sm.z), q, new THREE.Vector3(sm.s, sm.s, sm.s));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    mesh.matrixAutoUpdate = false;
+    this.scene.add(mesh);
+    this.snowmanMesh = mesh;
+  }
+
+  // Fairy lights (Christmas map): a spiral of twinkling bulbs round a tree's outline, and a gold
+  // star on top of the pines. Returns one instanced mesh for the chunk, or null.
+  _buildLights(chunkTrees, rand) {
+    const bulbs = [];
+    for (const { t, model, sh, H, baseY } of chunkTrees) {
+      if (rand() > (this.profile.lightsShare ?? 0.75)) continue;
+      // radius of the tree's outline at height fraction f
+      let radiusAt;
+      if (model) {
+        const prof = model._profile || (model._profile = radialProfile(model));
+        radiusAt = (f) => prof[Math.min(prof.length - 1, Math.floor(f * prof.length))] * sh;
+      } else if (t.pine) {
+        radiusAt = (f) => { const yy = baseY + f * H; return Math.max(0, (t.canopyW / 2) * (1 - (yy - t.canopyY) / t.canopyH)); };
+      } else continue;
+      const n = t.pine ? 20 : 13, turns = t.pine ? 4 : 2.5, phase = rand() * 6.28;
+      const f0 = t.pine ? 0.2 : 0.45, f1 = t.pine ? 0.9 : 0.92;
+      for (let k = 0; k < n; k++) {
+        const f = f0 + (f1 - f0) * (k + 0.5) / n;
+        const r = radiusAt(f);
+        if (r < 0.15) continue;
+        const a = phase + f * turns * Math.PI * 2;
+        bulbs.push([t.x + Math.cos(a) * r, baseY + f * H, t.z + Math.sin(a) * r, 1, LIGHT_COLOURS[Math.floor(rand() * LIGHT_COLOURS.length)]]);
+      }
+      if (t.pine) bulbs.push([t.x, baseY + H * 1.01, t.z, 3.2, 0xffd34d]); // the star
+    }
+    if (!bulbs.length) return null;
+    const mesh = new THREE.InstancedMesh(fairyLightGeometry(), fairyLightMaterial(), bulbs.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
+    bulbs.forEach(([x, y, z, size, c], i) => {
+      p.set(x, y, z); s.setScalar(size);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, col.set(c));
+    });
+    mesh.computeBoundingSphere();
+    mesh.matrixAutoUpdate = false;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
   _addObstacle(o) {
     const idx = this.obstacles.length;
     this.obstacles.push(o);
@@ -147,7 +226,7 @@ export class Forest {
   _cell(v) { return clamp(Math.floor((v + this.half) / CELL), 0, this.gridN - 1); }
 
   _buildMeshes() {
-    const vrand = mulberry32(M.seed + 77); // visual-only randomness: never touches layout
+    const vrand = mulberry32(this.M.seed + 77); // visual-only randomness: never touches layout
     const geos = {
       pineHi: pineGeometry(vrand, 'hi'), pineLo: pineGeometry(vrand, 'lo'),
       broadHi: broadleafGeometry(vrand, 'hi'), broadLo: broadleafGeometry(vrand, 'lo'),
@@ -163,14 +242,14 @@ export class Forest {
       bush: windMaterial({ amp: 0.04, uniforms }),
       fern: windMaterial({ amp: 0.12, twoSided: true, uniforms }),
     };
-    const nC = Math.ceil(M.size / F.chunkSize);
+    const nC = Math.ceil(this.M.size / this.F.chunkSize);
     const chunks = Array.from({ length: nC * nC }, () => ({ trunk: [], pine: [], broad: [], bush: [], fern: [], model: new Map() }));
     const models = this.models;
     const pickModel = (kind, x, z) => { const list = models[kind]; return list && list.length ? list[Math.abs(Math.floor(x * 7.31 + z * 3.17)) % list.length] : null; };
     const addModel = (c, model, item) => { if (!c.model.has(model)) c.model.set(model, []); c.model.get(model).push(item); };
     const chunkOf = (x, z) => {
-      const i = clamp(Math.floor((x + this.half) / F.chunkSize), 0, nC - 1);
-      const j = clamp(Math.floor((z + this.half) / F.chunkSize), 0, nC - 1);
+      const i = clamp(Math.floor((x + this.half) / this.F.chunkSize), 0, nC - 1);
+      const j = clamp(Math.floor((z + this.half) / this.F.chunkSize), 0, nC - 1);
       return chunks[j * nC + i];
     };
     for (const t of this.trees) {
@@ -190,8 +269,8 @@ export class Forest {
       for (const part of model.parts) if (!part.windy) { addWind(part.material, { amp: model.parts.length && list === models.bush ? 0.04 : 0.012, uniforms }); part.windy = true; }
     }
     // ferns carpet the forest floor (visual only: no collision, no effect on sight)
-    for (let k = 0; k < F.fernCount; k++) {
-      const x = (vrand() - 0.5) * (M.size - 6), z = (vrand() - 0.5) * (M.size - 6);
+    for (let k = 0; k < this.F.fernCount; k++) {
+      const x = (vrand() - 0.5) * (this.M.size - 6), z = (vrand() - 0.5) * (this.M.size - 6);
       if (this.terrain.forestFactor(x, z) < 0.75 || this._nearSpawn(x, z, 1.5)) continue;
       chunkOf(x, z).fern.push({ x, y: this.terrain.height(x, z), z, s: 0.7 + vrand() * 0.8, rot: vrand() * 6.28 });
     }
@@ -199,6 +278,7 @@ export class Forest {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const col = new THREE.Color();
+    const lightRand = mulberry32(this.M.seed + 1224);
     const rand = vrand;
     this.chunks = [];
     const make = (list, hi, lo, mat, fill, shadow) => {
@@ -226,7 +306,7 @@ export class Forest {
     };
     chunks.forEach((c, idx) => {
       const ci = idx % nC, cj = Math.floor(idx / nC);
-      const centre = new THREE.Vector3((ci + 0.5) * F.chunkSize - this.half, 0, (cj + 0.5) * F.chunkSize - this.half);
+      const centre = new THREE.Vector3((ci + 0.5) * this.F.chunkSize - this.half, 0, (cj + 0.5) * this.F.chunkSize - this.half);
       const parts = [];
       parts.push(make(c.trunk, geos.trunkHi, geos.trunkLo, mats.trunk, (t, cl) => {
         p.set(t.x, t.y - 0.2, t.z); q.setFromAxisAngle(up, t.rot); s.set(t.trunkR, t.trunkH + 0.2, t.trunkR);
@@ -284,6 +364,21 @@ export class Forest {
           parts.push(made);
         }
       }
+      if (this.profile.christmas) {
+        // fairy lights on the trees, sized to each tree as drawn
+        const lit = [];
+        for (const [model, items] of c.model) {
+          if (models.bush && models.bush.includes(model)) continue;
+          for (const it of items) {
+            const H = (it.canopyY - it.y) + it.canopyH * (it.pine ? 1 : 0.5);
+            const sh = Math.min(1.5 * H, Math.max(0.6 * H, it.canopyW / model.width));
+            lit.push({ t: it, model, sh, H, baseY: it.y - 0.15 });
+          }
+        }
+        for (const t of c.pine) lit.push({ t, model: null, sh: 1, H: (t.canopyY - t.y) + t.canopyH, baseY: t.y });
+        const lights = this._buildLights(lit, lightRand);
+        if (lights) parts.push({ hi: lights, lo: null, always: true });
+      }
       this.chunks.push({ centre, parts: parts.filter(Boolean) });
     });
   }
@@ -296,13 +391,13 @@ export class Forest {
     const endMat = new THREE.MeshLambertMaterial({ color: 0xa88a5e });
     const group = new THREE.Group();
     const rocks = [];
-    for (let i = 0; i < F.rocksInField; i++) {
-      const a = (i / F.rocksInField) * Math.PI * 2 + rand() * 0.6;
+    for (let i = 0; i < this.F.rocksInField; i++) {
+      const a = (i / this.F.rocksInField) * Math.PI * 2 + rand() * 0.6;
       const r = 13 + rand() * 22;
       rocks.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 0.9 + rand() * 0.7 });
     }
     for (let i = 0; i < 40; i++) {
-      const x = (rand() - 0.5) * (M.size - 20), z = (rand() - 0.5) * (M.size - 20);
+      const x = (rand() - 0.5) * (this.M.size - 20), z = (rand() - 0.5) * (this.M.size - 20);
       if (this.terrain.forestFactor(x, z) < 1 || this._nearSpawn(x, z, 4)) continue;
       rocks.push({ x, z, s: 0.5 + rand() * 0.9 });
     }
@@ -317,10 +412,10 @@ export class Forest {
       group.add(mesh);
       this._addObstacle({ kind: K_SPHERE, x: rk.x, y: y + rk.s * 0.3, z: rk.z, r: rk.s * 1.05, solid: true });
     }
-    this.fieldRocks = rocks.slice(0, F.rocksInField);
+    this.fieldRocks = rocks.slice(0, this.F.rocksInField);
     // logs
     this.logs = [];
-    for (let i = 0; i < F.logsInField; i++) {
+    for (let i = 0; i < this.F.logsInField; i++) {
       const a = rand() * Math.PI * 2 + i * Math.PI;
       const r = 16 + rand() * 12;
       const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
@@ -348,13 +443,14 @@ export class Forest {
 
   // Swap chunk LODs by distance from the camera.
   updateLOD(camPos) {
-    const d2 = F.lodDistance * F.lodDistance;
-    const m2 = F.modelLodDistance * F.modelLodDistance;
+    const d2 = this.F.lodDistance * this.F.lodDistance;
+    const m2 = this.F.modelLodDistance * this.F.modelLodDistance;
     for (const c of this.chunks) {
       const dx = c.centre.x - camPos.x, dz = c.centre.z - camPos.z;
-      const dd = dx * dx + dz * dz + F.chunkSize * F.chunkSize * 0.5;
-      const near = dd < d2 + F.chunkSize * F.chunkSize, nearModel = dd < m2 + F.chunkSize * F.chunkSize;
+      const dd = dx * dx + dz * dz + this.F.chunkSize * this.F.chunkSize * 0.5;
+      const near = dd < d2 + this.F.chunkSize * this.F.chunkSize, nearModel = dd < m2 + this.F.chunkSize * this.F.chunkSize;
       for (const p of c.parts) {
+        if (p.always) continue;
         const n = p.modelLod ? nearModel : near;
         p.hi.visible = n;
         if (p.lo) p.lo.visible = !n;

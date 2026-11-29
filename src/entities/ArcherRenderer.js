@@ -126,13 +126,21 @@ export class ArcherRenderer {
     this.archers[i]._cosKey = null;
   }
 
+  // Christmas map: every knife is a candy cane (cosmetic tints are set aside so the stripes show).
+  setKnifeStyle(candy, caneGeo) {
+    if (!this.bladeGeo) this.bladeGeo = this.knives.geometry;
+    this.candy = !!candy;
+    this.knives.geometry = candy ? caneGeo : this.bladeGeo;
+    for (const a of this.archers) a._cosKey = null; // re-apply cosmetics
+  }
+
   // Marketplace cosmetics: bow wood, hood colour and knife tint.
   _applyCos(i, a) {
     const cos = a.cos || {};
     const bow = COSMETICS[cos.bow], hood = COSMETICS[cos.hood], knife = COSMETICS[cos.knife];
     this.bows.setColorAt(i, bow ? _cc.set(bow.colour) : BOW_WOOD);
     this.bows.instanceColor.needsUpdate = true;
-    this.knives.setColorAt(i, knife ? _cc.setRGB(...knife.tint) : WHITE);
+    this.knives.setColorAt(i, knife && !this.candy ? _cc.setRGB(...knife.tint) : WHITE);
     this.knives.instanceColor.needsUpdate = true;
     const base = this.baseColours[i];
     base[HOOD].copy(hood ? _cc.set(hood.colour) : base[TORSO]);

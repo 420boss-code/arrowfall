@@ -92,6 +92,16 @@ export class ViewModel {
     mesh.scale.set(w, len, w);
   }
 
+  // Christmas map: the knife in your hand is a candy cane.
+  setKnifeStyle(candy, caneGeo) {
+    if (!this.bladeGeo) this.bladeGeo = this.knife.geometry;
+    this.candy = !!candy;
+    this.knife.geometry = candy ? caneGeo : this.bladeGeo;
+    this.knife.material.vertexColors = true;
+    this.knife.material.needsUpdate = true;
+    this.cosKey = null;
+  }
+
   update(dt, camera, input) {
     const g = this.game;
     const a = g.me;
@@ -103,12 +113,12 @@ export class ViewModel {
       this.mats.sleeve.color.set(sleeve);
     }
     // marketplace bow finish and knife tint
-    const cosKey = a.cos ? `${a.cos.bow}|${a.cos.knife}` : '';
+    const cosKey = (a.cos ? `${a.cos.bow}|${a.cos.knife}` : '') + (this.candy ? '|candy' : '');
     if (this.cosKey !== cosKey) {
       this.cosKey = cosKey;
       const bw = a.cos && COSMETICS[a.cos.bow], kn = a.cos && COSMETICS[a.cos.knife];
       this.bowMat.color.set(bw ? bw.colour : 0x6b4423);
-      if (this.knife.material.vertexColors) this.knife.material.color.setRGB(...(kn ? kn.tint : [1, 1, 1]));
+      if (this.knife.material.vertexColors) this.knife.material.color.setRGB(...(kn && !this.candy ? kn.tint : [1, 1, 1]));
     }
     // follow the camera
     this.root.position.copy(camera.position);

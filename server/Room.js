@@ -2,16 +2,17 @@
 import { Game } from '../src/core/Game.js';
 import { encodeSnapshot, vec3, SNAP_RATE } from '../src/net/protocol.js';
 import { CONFIG } from '../src/config.js';
+import { cleanMapId } from '../src/world/maps.js';
 
 export class Room {
-  constructor({ id, name, mode, difficulty, friendlyFire, isPublic, persistent = false, ownerIp = null, layout = null, party = false }) {
+  constructor({ id, name, mode, difficulty, friendlyFire, isPublic, persistent = false, ownerIp = null, layout = null, party = false, map = 'classic' }) {
     this.id = id;
     this.name = name;
     this.isPublic = isPublic;
     this.persistent = persistent;
     this.ownerIp = ownerIp;
     this.party = party;
-    this.opts = { mode, difficulty, friendlyFire: !!friendlyFire, layout: Game.normaliseLayout(layout) };
+    this.opts = { mode, difficulty, friendlyFire: !!friendlyFire, layout: Game.normaliseLayout(layout), map: cleanMapId(map) };
     if (this.opts.layout.type === 'ffa') this.opts.mode = 'tdm';
     this.game = new Game(null, { headless: true });
     this.game.startMatch(this.opts);
@@ -29,7 +30,7 @@ export class Room {
     return {
       layout: Game.layoutLabel(L), ffa: L.type === 'ffa', party: this.party,
       max: L.type === 'ffa' ? L.count : L.red + L.blue,
-      id: this.id, name: this.name, mode: this.opts.mode, difficulty: this.opts.difficulty, ff: this.opts.friendlyFire,
+      id: this.id, name: this.name, map: this.opts.map, mode: this.opts.mode, difficulty: this.opts.difficulty, ff: this.opts.friendlyFire,
       humans: this.clients.size, round: this.game.round, wins: this.game.roundWins,
     };
   }
@@ -82,7 +83,7 @@ export class Room {
       t: 'welcome',
       you: slot.idx,
       room: { id: this.id, name: this.name, isPublic: this.isPublic },
-      match: { m: g.mode, ff: g.combat.friendlyFire ? 1 : 0, d: this.opts.difficulty, lay: g.layout },
+      match: { m: g.mode, ff: g.combat.friendlyFire ? 1 : 0, d: this.opts.difficulty, lay: g.layout, map: g.mapId },
       round: g.round,
       wins: g.roundWins,
       roundOver: g.roundOver,

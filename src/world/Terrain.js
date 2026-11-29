@@ -2,14 +2,17 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { makeNoise2D, smoothstep, clamp, lerp, mulberry32 } from '../core/utils.js';
-import { addWind } from './foliage.js';
-import { crossQuadGeometry, grassTexture, flowerTexture, groundTexture } from './pixelArt.js';
+import { addWind, WORLD_UNIFORMS } from './foliage.js';
+import { mapProfile } from './maps.js';
+import { crossQuadGeometry, grassTexture, flowerTexture, groundTexture, snowTexture } from './pixelArt.js';
 const WHITE = new THREE.Color(1, 1, 1);
 
-const M = CONFIG.map;
 
 export class Terrain {
-  constructor(scene, { visual = true, models = null } = {}) {
+  constructor(scene, { visual = true, models = null, profile = null } = {}) {
+    this.profile = profile || mapProfile('classic');
+    const M = this.M = this.profile.M;
+    this.snowy = this.profile.christmas;
     this.grassModel = models && models.grass && models.grass[0] ? models.grass[0] : null;
     this.scene = scene;
     this.noise = makeNoise2D(M.seed);
@@ -17,10 +20,10 @@ export class Terrain {
     this.half = M.size / 2;
     this.time = 0;
     this.forestBlend = 1;
-    this.grassUniforms = { uTime: { value: 0 } }; // shared wind clock for grass and foliage
+    this.grassUniforms = WORLD_UNIFORMS; // shared wind clock (and snow switch) for grass and foliage
     if (!visual) return; // headless server: heights only
     this._buildGround();
-    this._buildGrass();
+    if (!this.snowy) this._buildGrass(); // no field on the snowy map, and no grass under the snow
     this._buildSky();
     this._buildLights();
   }
@@ -28,10 +31,10 @@ export class Terrain {
   // 0 in the open field, 1 in the forest
   forestFactor(x, z) {
     const r = Math.hypot(x, z);
-    return smoothstep(M.fieldRadius - 1, M.fieldRadius + M.fieldEdgeSoftness, r);
+    return smoothstep(this.M.fieldRadius - 1, this.M.fieldRadius + this.M.fieldEdgeSoftness, r);
   }
 
-  isField(x, z) { return x * x + z * z < M.fieldRadius * M.fieldRadius; }
+  isField(x, z) { return x * x + z * z < this.M.fieldRadius * this.M.fieldRadius; }
 
   height(x, z) {
     const f = this.forestFactor(x, z);
@@ -40,7 +43,7 @@ export class Terrain {
     // gently raise the map edge so the boundary feels enclosed
     const edge = Math.max(Math.abs(x), Math.abs(z));
     const rim = smoothstep(this.half - 25, this.half, edge) * 4;
-    return f * M.terrainAmplitude * n + (1 - f) * fieldRoll + rim;
+    return f * this.M.terrainAmplitude * n + (1 - f) * fieldRoll + rim;
   }
 
   normalAt(x, z, out = new THREE.Vector3()) {
@@ -51,13 +54,16 @@ export class Terrain {
   }
 
   _buildGround() {
-    const seg = M.terrainSegments;
-    const geo = new THREE.PlaneGeometry(M.size, M.size, seg, seg);
+    const seg = this.M.terrainSegments;
+    const geo = new THREE.PlaneGeometry(this.M.size, this.M.size, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colours = new Float32Array(pos.count * 3);
     const grass = new THREE.Color(0x6c9a3c), grass2 = new THREE.Color(0x87ad48);
     const floor = new THREE.Color(0x5c5134), floor2 = new THREE.Color(0x4b5a2e);
+    if (this.snowy) { // fresh snow, with bluish drifts and the odd trampled patch
+      grass.set(0xf4f8ff); grass2.set(0xdfe8f5); floor.set(0xf2f6fc); floor2.set(0xcfdcee);
+    }
     const c = new THREE.Color(), c2 = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -72,9 +78,9 @@ export class Terrain {
     geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     geo.computeVertexNormals();
     // blocky look: a 16-pixel tile per metre over the ground colours (brightened to make up for it)
-    for (let i = 0; i < colours.length; i++) colours[i] = Math.min(1, colours[i] * 1.18);
-    const tex = groundTexture();
-    tex.repeat.set(M.size, M.size);
+    if (!this.snowy) for (let i = 0; i < colours.length; i++) colours[i] = Math.min(1, colours[i] * 1.18);
+    const tex = this.snowy ? snowTexture() : groundTexture();
+    tex.repeat.set(this.M.size, this.M.size);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
     this.ground = new THREE.Mesh(geo, mat);
     this.ground.receiveShadow = true;
@@ -91,7 +97,7 @@ export class Terrain {
     const G = CONFIG.graphics;
     this.grassTiles = [];
     // blocky look: pixel-art tufts on crossed quads
-    const baseRand = mulberry32(M.seed + 99);
+    const baseRand = mulberry32(this.M.seed + 99);
     const grassMat = addWind(new THREE.MeshLambertMaterial({ map: grassTexture(), alphaTest: 0.5, side: THREE.DoubleSide }), { amp: 0.06, gust: 0.08, twoSided: true, uniforms: this.grassUniforms });
     this._grassLayer({
       rand: baseRand,
@@ -100,7 +106,7 @@ export class Terrain {
       tuftH: 0.55, tuftW: 0.6, tint: null, whiten: 0.1,
     });
     // wildflowers scattered through the field
-    const rand = mulberry32(M.seed + 299);
+    const rand = mulberry32(this.M.seed + 299);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     const fgeo = crossQuadGeometry();
@@ -109,7 +115,7 @@ export class Terrain {
     const palette = [0xf4f1e6, 0xf2d34a, 0xa77ad8, 0xe98fb4, 0xf2f2f2, 0xe8b23a];
     for (let i = 0; i < G.flowerCount; i++) {
       // flowers grow in loose drifts
-      const cr = Math.sqrt(rand()) * (M.fieldRadius - 3), ca = rand() * Math.PI * 2;
+      const cr = Math.sqrt(rand()) * (this.M.fieldRadius - 3), ca = rand() * Math.PI * 2;
       const x = Math.cos(ca) * cr, z = Math.sin(ca) * cr;
       p.set(x, this.height(x, z) - 0.02, z);
       q.setFromAxisAngle(up, rand() * 6.28);
@@ -126,7 +132,7 @@ export class Terrain {
   }
 
   _grassLayer({ rand, total, looks, tuftH, tuftW, tint, whiten = 0 }) {
-    const TILE = 20, R = M.fieldRadius + 4;
+    const TILE = 20, R = this.M.fieldRadius + 4;
     const tiles = new Map();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
@@ -135,7 +141,7 @@ export class Terrain {
       const r = Math.sqrt(rand()) * R, a = rand() * Math.PI * 2;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // thin out towards the treeline
-      if (r > M.fieldRadius - 2 && rand() < (r - M.fieldRadius + 2) / 6) continue;
+      if (r > this.M.fieldRadius - 2 && rand() < (r - this.M.fieldRadius + 2) / 6) continue;
       const key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
       if (!tiles.has(key)) tiles.set(key, []);
       tiles.get(key).push([x, z, rand(), rand(), rand(), rand()]);
@@ -182,7 +188,7 @@ export class Terrain {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
-        top: { value: new THREE.Color(0x5d93d6) },
+        top: { value: new THREE.Color(this.snowy ? 0x33507f : 0x5d93d6) },
         horizon: { value: new THREE.Color(0xcfe0e8) },
       },
       vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -196,10 +202,11 @@ export class Terrain {
   }
 
   _buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xcfe6ff, 0x7a7650, 0.9);
+    this.hemi = this.snowy ? new THREE.HemisphereLight(0xd6e4ff, 0xb8c4d6, 0.9) : new THREE.HemisphereLight(0xcfe6ff, 0x7a7650, 0.9);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-    this.sunDir = new THREE.Vector3(-0.45, 0.8, 0.35).normalize();
+    this.sun = new THREE.DirectionalLight(this.snowy ? 0xffd9b0 : 0xfff1d6, 2.2);
+    // a low winter sun on the snowy map
+    this.sunDir = (this.snowy ? new THREE.Vector3(-0.6, 0.45, 0.4) : new THREE.Vector3(-0.45, 0.8, 0.35)).normalize();
     if (CONFIG.graphics.shadows) {
       this.sun.castShadow = true;
       const s = CONFIG.graphics.shadowArea / 2;
@@ -216,20 +223,26 @@ export class Terrain {
     this.scene.fog = new THREE.FogExp2(0xa9bfae, 0.014);
     this.forestFog = new THREE.Color(0x8fa592);
     this.fieldFog = new THREE.Color(0xc4d6dc);
+    // winter dusk: cool blue haze, a dimmer sky and sun so the fairy lights glow
+    this.atmo = this.snowy
+      ? { fogField: 0.009, fogForest: 0.013, hemiField: 0.85, hemiForest: 0.8, sunField: 1.5, sunForest: 1.4 }
+      : { fogField: 0.0045, fogForest: 0.017, hemiField: 1.15, hemiForest: 0.95, sunField: 2.6, sunForest: 2.0 };
+    if (this.snowy) { this.forestFog.set(0x9fb0c8); this.fieldFog.set(0xb7c6da); }
   }
 
   // Blend fog, sky and light between forest gloom and open-field brightness.
   updateAtmosphere(focus, dt) {
     this.time += dt;
     this.grassUniforms.uTime.value = this.time;
-    this._updateGrassLOD(focus);
+    if (this.grassTiles) this._updateGrassLOD(focus);
     const target = this.forestFactor(focus.x, focus.z);
     this.forestBlend = lerp(this.forestBlend, target, clamp(dt * 1.5, 0, 1));
     const f = this.forestBlend;
-    this.scene.fog.density = lerp(0.0045, 0.017, f);
+    const at = this.atmo;
+    this.scene.fog.density = lerp(at.fogField, at.fogForest, f);
     this.scene.fog.color.copy(this.fieldFog).lerp(this.forestFog, f);
-    this.hemi.intensity = lerp(1.15, 0.95, f);
-    this.sun.intensity = lerp(2.6, 2.0, f);
+    this.hemi.intensity = lerp(at.hemiField, at.hemiForest, f);
+    this.sun.intensity = lerp(at.sunField, at.sunForest, f);
     this.sky.material.uniforms.horizon.value.copy(this.scene.fog.color);
     // shadow camera follows the focus point, snapped to texels to avoid shimmering
     const snap = CONFIG.graphics.shadowArea / CONFIG.graphics.shadowMapSize * 4;

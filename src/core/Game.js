@@ -26,6 +26,9 @@ import { Minimap } from '../ui/Minimap.js';
 import { Menus } from '../ui/Menus.js';
 import { loadSettings, applySettings } from '../ui/Settings.js';
 import { propGeometries } from '../world/propModels.js';
+import { mapProfile, cleanMapId, MAPS } from '../world/maps.js';
+import { WORLD_UNIFORMS } from '../world/foliage.js';
+import { Snowfall, candyCaneGeometry } from '../world/christmas.js';
 import { doctrineFor } from '../ai/doctrines.js';
 import { Market, EARN } from '../ui/Market.js';
 import { SkillTree } from '../ui/SkillTree.js';
@@ -77,9 +80,10 @@ export class Game {
       this.camera = new THREE.PerspectiveCamera();
     }
 
-    this.terrain = new Terrain(this.scene, { visual: !headless, models: treeModels });
-    this.forest = new Forest(this.scene, this.terrain, { visual: !headless, models: treeModels });
-    this.world = { terrain: this.terrain, forest: this.forest };
+    this.treeModels = treeModels;
+    this.world = {};
+    this.mapId = null;
+    this._buildWorld('classic');
 
     this.teams = { red: [], blue: [] };
     const names = makeNames(CONFIG.teams.size * 2, this.rand);
@@ -119,6 +123,7 @@ export class Game {
       this.player = null;
     }
     this._buildZone();
+    this._applyMapLooks();
 
     this.roundWins = { red: 0, blue: 0 };
     this.round = 1;
@@ -143,6 +148,58 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
+
+  // ------------------------------------------------------------------ maps
+  // Terrain and forest for a map. Whatever they add to the scene is remembered so a later map change
+  // can take it all away again.
+  _buildWorld(id) {
+    if (this.worldObjects) {
+      for (const o of this.worldObjects) {
+        this.scene.remove(o);
+        o.traverse((m) => { if (m.isInstancedMesh) m.dispose(); if (m.geometry) m.geometry.dispose(); });
+      }
+    }
+    const before = new Set(this.scene.children);
+    const profile = mapProfile(id);
+    this.mapId = profile.id;
+    this.map = profile;
+    this.terrain = new Terrain(this.scene, { visual: !this.headless, models: this.treeModels, profile });
+    this.forest = new Forest(this.scene, this.terrain, { visual: !this.headless, models: this.treeModels, profile });
+    this.world.terrain = this.terrain; // the same object Projectiles and the archers hold
+    this.world.forest = this.forest;
+    this.worldObjects = this.scene.children.filter((o) => !before.has(o));
+  }
+
+  // Switch map (between matches): rebuild the world and everything placed on it. Server and clients
+  // build the same map from the same seed, so herbs and cover line up. Returns true if it changed.
+  setMap(id) {
+    id = cleanMapId(id);
+    if (id === this.mapId) return false;
+    this._buildWorld(id);
+    this.health.rebuild();
+    this.scene.remove(this.zone);
+    this.zone.geometry.dispose();
+    this._buildZone();
+    this.zone.visible = this.mode === 'kotf';
+    this.projectiles.clearAll();
+    this._applyMapLooks();
+    if (!this.headless) this.minimap._prerender();
+    return true;
+  }
+
+  // Map-specific looks that live outside the world: snow on the foliage, falling snow, candy canes.
+  _applyMapLooks() {
+    const xmas = !!this.map.christmas;
+    WORLD_UNIFORMS.uSnow.value = xmas ? 1 : 0;
+    const cane = xmas ? candyCaneGeometry() : null;
+    this.archerRenderer.setKnifeStyle(xmas, cane);
+    if (this.headless) return;
+    this.viewModel.setKnifeStyle(xmas, cane);
+    if (xmas && !this.snowfall) this.snowfall = new Snowfall(this.scene);
+    if (!xmas && this.snowfall) { this.snowfall.dispose(); this.snowfall = null; }
+  }
+
+  get mapName() { return (MAPS[this.mapId] || MAPS.classic).name; }
 
   _buildZone() {
     const geo = new THREE.RingGeometry(R.kotfZoneRadius - 0.35, R.kotfZoneRadius, 64);
@@ -272,6 +329,7 @@ export class Game {
   startMatch(opts) {
     this.opts = opts;
     this.mode = opts.mode;
+    this.setMap(opts.map);
     this.combat.friendlyFire = !!opts.friendlyFire;
     if (!this.headless) {
       this.role = 'offline';
@@ -291,7 +349,7 @@ export class Game {
     this.roundWins = { red: 0, blue: 0 };
     this.round = 1;
     this.zone.visible = this.mode === 'kotf';
-    this.emit({ t: 'match', m: this.mode, ff: this.combat.friendlyFire ? 1 : 0, d: opts.difficulty, lay: this.layout });
+    this.emit({ t: 'match', m: this.mode, ff: this.combat.friendlyFire ? 1 : 0, d: opts.difficulty, lay: this.layout, map: this.mapId });
     this.startRound();
   }
 
@@ -790,6 +848,7 @@ export class Game {
 
   _applyMatchInfo(m) {
     this.mode = m.m;
+    this.setMap(m.map || 'classic');
     if (m.lay) this.applyLayout(m.lay);
     this.combat.friendlyFire = !!m.ff;
     this.zone.visible = this.mode === 'kotf';
@@ -1127,6 +1186,7 @@ export class Game {
     if (this.state !== 'paused') {
       const cp = this.camera.position;
       this.terrain.updateAtmosphere(cp, dt);
+      if (this.snowfall) this.snowfall.update(this.camera, this.renderer);
       this.forest.updateLOD(cp);
       // first person hides your own body (also while the death camera falls through where it was)
       const fpHide = this.player.firstPerson && (this.me.alive || this.me.deathTime < 1.8) && this.state === 'playing';

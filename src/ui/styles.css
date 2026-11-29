@@ -259,3 +259,5 @@ button.skills { background: linear-gradient(90deg, #2f6b4f, #3d8a5c); color: #ff
 .skNode { padding: 8px 9px 9px; }
 .skNode b { font-size: 13px; }
 .skNode small { font-size: 12px; }
+/* server list: Christmas map tag */
+.mapTag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #0f2a44; background: #d6e8ff; vertical-align: 1px; }

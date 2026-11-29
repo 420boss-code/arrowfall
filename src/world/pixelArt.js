@@ -90,6 +90,17 @@ export const groundTexture = () => once('ground', () => canvasTexture(16, 16, (c
   }
 }, { repeat: true, mip: true }));
 
+// Snow: bright, faintly blue speckle with the odd glinting crystal (Christmas map ground).
+export const snowTexture = () => once('snow', () => canvasTexture(16, 16, (ctx) => {
+  const r = mulberry32(1225);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const v = 0.9 + r() * 0.1, glint = r() < 0.04;
+    const n = Math.round(v * 255);
+    ctx.fillStyle = glint ? '#ffffff' : `rgb(${n - 10},${n - 4},${n})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+}, { repeat: true, mip: true }));
+
 // Two vertical quads crossed in an X, base at y = 0, 1 × 1. Normals point up so both sides light alike.
 export function crossQuadGeometry() {
   const a = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);

@@ -121,6 +121,17 @@ The maths page is public. Typing **1+1** asks for a code, and the server sends n
 
 Changes made in the admin panel (names, revocations, factions, admin password) are saved to `data/auth.json`, which Render's free tier wipes on every restart. Player codes themselves are never lost. For a block that must survive restarts, add the number to `REVOKED_PLAYERS`.
 
+## Maps
+
+Pick a map on the start menu (or when you create an online server). Your choice for bot battles is remembered in this browser.
+
+- **Greenwood** – the original: dense mixed forest round an open field 80 m across, with rocks and fallen logs.
+- **Christmas Wood** – a winter dusk. About half as many trees (1,753 against 3,208), no clearing – the wood runs straight through the middle – and snow everywhere: on the ground, dusted on top of every tree and bush, and falling round you. Three quarters of the trees are hung with twinkling fairy lights in six colours, with a gold star on top of each lit pine. Forty-six blocky snowmen (with top hats, scarves and carrot noses) stand in for the field rocks and logs: they block arrows and movement, so they make good cover. Every knife is a candy cane, and knife kills show 🍬 in the kill feed.
+
+Online, one always-on public server, **Frostholm**, runs Christmas Wood, and the server list marks it with a ❄ tag. The server and every player build the map from the same seed, so herbs, snowmen and cover line up for everyone.
+
+How it works: `src/world/maps.js` holds each map's overrides on `CONFIG.map` and `CONFIG.forest`; `Game.setMap()` rebuilds the terrain, forest, herbs and minimap between matches (the server runs many rooms at once, so the shared config is never changed). The snow, lights, snowmen, snowfall and candy cane are built in code in `src/world/christmas.js`; the snow on the foliage is a shader switch shared by every wind-swayed material. Christmas Wood draws fewer triangles than Greenwood (about 1.0 million against 1.3 million from the same spot).
+
 ## Match sizes
 
 The start menu and the party menu both offer **Free-for-all, 5 v 5, 10 v 10, 20 v 20 or Custom**.
@@ -314,7 +325,7 @@ The trees, rocks and logs keep their earlier look.
 
 ## The game
 
-- **Map:** 300 × 300 m. Dense mixed forest (pines, broadleaves, bushes, gentle hills) surrounds an open circular field 80 m across, with rocks and two fallen logs for cover. Red spawns in the west and Blue in the east.
+- **Map:** 300 × 300 m (see [Maps](#maps) for Christmas Wood). Dense mixed forest (pines, broadleaves, bushes, gentle hills) surrounds an open circular field 80 m across, with rocks and two fallen logs for cover. Red spawns in the west and Blue in the east.
 - **Archery (Minecraft-style bow):** hold to draw. Power follows Minecraft's curve, (f² + 2f) / 3, where f is the fraction of a 1-second draw. That gives about 19% power after 0.25 s, 42% after 0.5 s and full power at 1 s. A tap under 10% power fires nothing and keeps the arrow.
   - Arrows leave at power × 60 m/s (3 blocks a tick) plus your own movement.
   - In flight they lose 1% of their speed every 1/20 s and fall at 20 m/s², so long shots drop a lot: about 1.3 m at 20 m, 5 m at 40 m and 12 m at 60 m.
@@ -364,6 +375,8 @@ src/
             Forest.js       chunked instanced trees, bushes and ferns with two LODs, props, collision grid, LOS, cover search
             foliage.js      tiered pines, leafy broadleaves, flared trunks, curved grass, ferns, flowers, wind shader
             treeModels.js   loads Meshy (or any GLB) tree models: rebase, simplify, LOD, wind
+            maps.js         the maps (Greenwood, Christmas Wood) as overrides on the map and forest settings
+            christmas.js    snowmen, fairy lights, falling snow and the candy-cane knife
   entities/ Archer.js       shared archer state and movement physics
             ArcherRenderer.js  all 40 archers in 2 instanced draw calls with procedural animation and IK
             Player.js       player controls, crouch toggle, aiming and the first/third-person camera

@@ -7,14 +7,21 @@ import { mulberry32 } from '../core/utils.js';
 import { fernGeometry, addWind } from '../world/foliage.js';
 
 const H = CONFIG.health;
-const M = CONFIG.map;
 
 export class Health {
   constructor(game, { visual = true } = {}) {
     this.game = game;
+    this.visual = visual;
     this.herbs = [];
     this._placeHerbs();
     if (visual) this._buildHerbMeshes();
+  }
+
+  // A new map: herbs are placed afresh (the same way on the server and every client).
+  rebuild() {
+    for (const h of this.herbs) if (h.mesh) this.game.scene.remove(h.mesh);
+    this._placeHerbs();
+    if (this.visual) this._buildHerbMeshes();
   }
 
   // ---------------------------------------------------------------- damage bookkeeping
@@ -116,6 +123,7 @@ export class Health {
   // ---------------------------------------------------------------- herbs: placement and looks
   _placeHerbs() {
     const g = this.game;
+    const M = g.terrain.M;
     const rand = mulberry32(M.seed + 4242);
     const spots = [];
     for (let i = 0; i < H.herbsField; i++) {
@@ -135,7 +143,7 @@ export class Health {
   }
 
   _buildHerbMeshes() {
-    const leafMat = addWind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x6fbf4a }), { amp: 0.08, twoSided: true, uniforms: this.game.terrain.grassUniforms });
+    const leafMat = addWind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0x6fbf4a }), { amp: 0.08, twoSided: true, snow: false });
     this.berryMat = new THREE.MeshLambertMaterial({ color: 0xff3b5c, emissive: 0xff2244, emissiveIntensity: 0.6 });
     const leafGeo = fernGeometry(mulberry32(7));
     const berryGeo = new THREE.IcosahedronGeometry(0.06, 1);

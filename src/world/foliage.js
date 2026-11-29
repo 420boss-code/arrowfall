@@ -218,30 +218,44 @@ export function flowerGeometry() {
 // ---------------------------------------------------------------- wind
 // Patch a Lambert material so instances sway: amplitude grows with local height.
 // Two-sided foliage also gets its normals forced to face the light (no black backsides).
-export function windMaterial({ amp = 0.03, gust = 0, twoSided = false, uniforms }) {
+export function windMaterial({ amp = 0.03, gust = 0, twoSided = false }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: twoSided ? THREE.DoubleSide : THREE.FrontSide });
-  return addWind(mat, { amp, gust, twoSided, uniforms });
+  return addWind(mat, { amp, gust, twoSided });
 }
 
-// Add wind sway to any material (used for loaded tree models too).
-export function addWind(mat, { amp = 0.03, gust = 0, twoSided = false, uniforms }) {
+// One clock and one snow switch for every wind-swayed material, shared across world rebuilds
+// (materials of loaded models outlive a map change, so they can't hold a per-terrain uniform).
+export const WORLD_UNIFORMS = { uTime: { value: 0 }, uSnow: { value: 0 } };
+
+// Add wind sway to any material (used for loaded tree models too). With snow on (uSnow, the
+// Christmas map), faces that point upwards are dusted white.
+export function addWind(mat, { amp = 0.03, gust = 0, twoSided = false, snow = true }) {
+  const uniforms = WORLD_UNIFORMS;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+    sh.uniforms.uSnow = uniforms.uSnow;
+    sh.vertexShader = 'uniform float uTime;\nuniform float uSnow;\nvarying float vSnow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ip = instanceMatrix[3].xyz;
+        vec3 wn = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
       #else
         vec3 ip = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;   // single meshes (e.g. healing herbs)
+        vec3 wn = mat3(modelMatrix) * objectNormal;
       #endif
+      vSnow = ${snow ? 'uSnow * smoothstep(0.2, 0.7, normalize(wn).y)' : '0.0'};
       float ph = ip.x * 0.31 + ip.z * 0.23;
       float hgt = max(position.y, 0.0);
       float g = ${gust.toFixed(3)} * (0.5 + 0.5 * sin(ip.x * 0.12 + ip.z * 0.05 + uTime * 1.6));
       transformed.x += (sin(uTime * 1.5 + ph) * ${amp.toFixed(4)} + g) * hgt;
       transformed.z += (cos(uTime * 1.2 + ph * 1.3) * ${(amp * 0.7).toFixed(4)} + g * 0.4) * hgt;
     `);
+    sh.fragmentShader = 'varying float vSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.94, 1.0), vSnow);
+    `);
     if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
-  mat.customProgramCacheKey = () => `wind-${amp}-${gust}-${twoSided}`;
+  mat.customProgramCacheKey = () => `wind-${amp}-${gust}-${twoSided}-${snow}`;
   return mat;
 }

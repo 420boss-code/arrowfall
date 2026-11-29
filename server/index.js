@@ -11,6 +11,7 @@ import { WebSocketServer } from 'ws';
 import { Room } from './Room.js';
 import { CONFIG } from '../src/config.js';
 import { cleanName } from '../src/net/protocol.js';
+import { cleanMapId } from '../src/world/maps.js';
 import { Auth, maskIp, validNumber } from './auth.js';
 
 const auth = new Auth();
@@ -41,6 +42,7 @@ for (const def of [
   { name: 'Greenwood', mode: 'tdm', difficulty: 'normal', friendlyFire: false },
   { name: 'Hollow Oak', mode: 'kotf', difficulty: 'normal', friendlyFire: false },
   { name: 'Blackthorn', mode: 'tdm', difficulty: 'hard', friendlyFire: true },
+  { name: 'Frostholm', mode: 'tdm', difficulty: 'normal', friendlyFire: false, map: 'christmas' },
 ]) createRoom({ ...def, isPublic: true, persistent: true });
 
 // ------------------------------------------------------------------ HTTP
@@ -77,6 +79,7 @@ async function createFromRequest(req, res, sess) {
     party: !!body.party,
     name: cleanName(body.name, 28, body.party ? 'Party' : 'Archery server'),
     mode: MODES.includes(body.mode) ? body.mode : 'tdm',
+    map: cleanMapId(body.map),
     difficulty: DIFFS.includes(body.difficulty) ? body.difficulty : 'normal',
     friendlyFire: !!body.friendlyFire,
     isPublic: body.party ? false : body.isPublic !== false,

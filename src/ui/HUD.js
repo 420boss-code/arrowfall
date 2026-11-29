@@ -52,7 +52,7 @@ export class HUD {
     const div = document.createElement('div');
     const name = (a) => `<span class="${a.team}${a.isPlayer ? ' you' : ''}"${this.game.factions ? ` style="color:${this.game.teamCss(a.team)}"` : ''}>${a.isPlayer ? 'You' : escapeHtml(a.name)}${this.game.isFriend(a) ? ' <span class="heart">♥</span>' : ''}</span>`;
     div.innerHTML = killer && killer !== victim
-      ? `${name(killer)} ${weapon === 'knife' ? '🗡' : headshot ? '🎯' : '➶'} ${name(victim)}`
+      ? `${name(killer)} ${weapon === 'knife' ? (this.game.map && this.game.map.christmas ? '🍬' : '🗡') : headshot ? '🎯' : '➶'} ${name(victim)}`
       : `${name(victim)} fell`;
     this.el.feed.prepend(div);
     while (this.el.feed.children.length > 6) this.el.feed.lastChild.remove();
