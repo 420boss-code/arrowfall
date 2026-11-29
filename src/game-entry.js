@@ -1,4 +1,6 @@
 // Loaded on demand by the maths page. Keeps the game, Three.js and the game styles out of the first download.
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/nunito';
 import './ui/styles.css';
 import markup from './game-markup.html?raw';
 import { Game } from './core/Game.js';

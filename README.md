@@ -323,6 +323,8 @@ Archers, bows and the field have a blocky pixel-art style, all original to Arrow
 
 The trees, rocks and logs keep their earlier look.
 
+**Menus and HUD.** A modern, playful interface (`src/ui/styles.css`): frosted-glass panels, chunky buttons that press down when clicked, toggle switches, and keycaps for the controls. The start menu has two columns: the logo, Play online and big tiles for the marketplace, skill tree, friends and settings on the left; the bot-battle setup with a big Play button on the right. Short option lists (map, mode, difficulty, who can join) are tap-to-pick chips (`src/ui/segmented.js`); the real `<select>` stays underneath, so keyboard users and code still use it. The HUD uses rounded pills and cards, and the kill feed slides in. Headings, buttons and numbers use Fredoka and the text uses Nunito, both bundled from `@fontsource` (Open Font Licence), so they also work in the offline edition. Only the menu panels blur what's behind them; in-game elements don't, because re-blurring the moving 3D scene every frame costs frame rate. Animations respect the system's reduced-motion setting.
+
 ## The game
 
 - **Map:** 300 × 300 m (see [Maps](#maps) for Christmas Wood). Dense mixed forest (pines, broadleaves, bushes, gentle hills) surrounds an open circular field 80 m across, with rocks and two fallen logs for cover. Red spawns in the west and Blue in the east.

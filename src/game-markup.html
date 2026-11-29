@@ -29,43 +29,50 @@
     <div id="specBar" class="hidden"><div id="specWho"></div><div class="specHp"><i id="specHpFill"></i></div><div id="specKeys">Click: next · Right-click: previous · V: their view · Mouse: look around</div></div>
     <div id="silverToast"></div>
     <div id="ammo"><span class="quiverIcon">➶</span> <b id="arrowCount">30</b></div>
-    <div id="viewHint">F – knife · C – crouch · V – view · Tab – scores · Esc – pause</div>
+    <div id="viewHint"><kbd>F</kbd> knife <kbd>C</kbd> crouch <kbd>V</kbd> view <kbd>Tab</kbd> scores <kbd>Esc</kbd> pause</div>
     <div id="perf" class="hidden"></div>
   </div>
 
   <div id="scoreboard" class="overlay hidden"></div>
 
   <div id="startMenu" class="overlay menu">
-    <div class="panel">
-      <h1>Arrowfall</h1>
-      <p class="tag">Bows, a clearing and a forest full of shadows. Mind the trees.</p>
-      <p id="whoami" class="whoami"></p>
-      <h3>Battle the bots</h3>
-      <div id="optLayout"></div>
-      <div class="row"><label>Map</label>
-        <select id="optMap"><option value="classic">Greenwood – forest round a clearing</option><option value="christmas">Christmas Wood – snow, fairy lights, snowmen</option></select></div>
-      <div class="row"><label>Mode</label>
-        <select id="optMode"><option value="tdm">Team Deathmatch (best of five)</option><option value="kotf">King of the Field</option></select></div>
-      <div class="row"><label>Difficulty</label>
-        <select id="optDiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
-      <div class="row"><label>AI factions</label>
-        <select id="optFactions"><option value="off">Off – ordinary teams</option><option value="claude">You fight for Claude</option><option value="chatgpt">You fight for ChatGPT</option><option value="grok">You fight for Grok</option><option value="copilot">You fight for Copilot</option><option value="deepseek">You fight for DeepSeek</option></select></div>
-      <div class="row" id="optEnemyRow"><label>Against</label>
-        <select id="optEnemy"><option value="claude">Claude</option><option value="chatgpt" selected>ChatGPT</option><option value="grok">Grok</option><option value="copilot">Copilot</option><option value="deepseek">DeepSeek</option></select></div>
-      <p id="optFactionNote" class="note factionNote"></p>
-      <div class="row"><label>Friendly fire</label><input type="checkbox" id="optFF" /></div>
-      <button id="btnStart">Play offline</button>
-      <button id="btnOnline" class="online">Play online – servers and parties</button>
-      <button id="btnMarket" class="market">Marketplace <span class="mkBadgeWrap">◆ <b id="mkBadge">0</b></span></button>
-      <button id="btnSkills" class="skills">Skill tree <span class="mkBadgeWrap hidden"><b id="skBadge">0</b> to spend</span></button>
-      <div class="btnRow"><button id="btnFriends" class="secondary">Friends</button><button id="btnSettings" class="secondary">Settings</button></div>
-      <button id="btnAdmin" class="secondary hidden">Admin panel</button>
-      <button id="btnLogout" class="secondary">Log out</button>
-      <p id="startNote" class="note"></p>
-      <div class="controls">
-        <b>WASD</b> move · <b>Shift</b> sprint · <b>C</b> crouch (or hold <b>Ctrl</b>) · <b>Space</b> jump · <b>E</b> pick up arrows (or, by a bush, its credit) · <b>Q</b> bandage · <b>F</b> knife<br />
-        <b>Hold LMB</b> draw, release to loose · <b>RMB</b> zoom while drawing · <b>V</b> third person · <b>Tab</b> scoreboard · <b>F3</b> performance
-      </div>
+    <div class="panel home">
+      <section class="homeHero">
+        <div class="logo"><span class="logoMark" aria-hidden="true">➶</span><h1>Arrowfall</h1></div>
+        <p class="tag">Bows, a clearing and a forest full of shadows. Mind the trees.</p>
+        <p id="whoami" class="whoami"></p>
+        <button id="btnOnline" class="online big"><span class="ico">🌐</span><span>Play online<small>Servers, parties and friends</small></span></button>
+        <div class="tiles">
+          <button id="btnMarket" class="tile market"><span class="ico">🛍️</span>Marketplace <span class="mkBadgeWrap">◆ <b id="mkBadge">0</b></span></button>
+          <button id="btnSkills" class="tile skills"><span class="ico">🌳</span>Skill tree <span class="mkBadgeWrap hidden"><b id="skBadge">0</b> to spend</span></button>
+          <button id="btnFriends" class="tile friends"><span class="ico">👥</span>Friends</button>
+          <button id="btnSettings" class="tile settings"><span class="ico">⚙️</span>Settings</button>
+        </div>
+        <div class="homeFoot"><button id="btnAdmin" class="link hidden">Admin panel</button><button id="btnLogout" class="link">Log out</button></div>
+        <p id="startNote" class="note"></p>
+      </section>
+      <section class="homeSetup">
+        <h3>Battle the bots</h3>
+        <div id="optLayout"></div>
+        <div class="row"><label>Map</label>
+          <select id="optMap"><option value="classic">Greenwood – forest round a clearing</option><option value="christmas">Christmas Wood – snow, fairy lights, snowmen</option></select></div>
+        <div class="row"><label>Mode</label>
+          <select id="optMode"><option value="tdm">Team Deathmatch (best of five)</option><option value="kotf">King of the Field</option></select></div>
+        <div class="row"><label>Difficulty</label>
+          <select id="optDiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
+        <div class="row"><label>AI factions</label>
+          <select id="optFactions"><option value="off">Off – ordinary teams</option><option value="claude">You fight for Claude</option><option value="chatgpt">You fight for ChatGPT</option><option value="grok">You fight for Grok</option><option value="copilot">You fight for Copilot</option><option value="deepseek">You fight for DeepSeek</option></select></div>
+        <div class="row" id="optEnemyRow"><label>Against</label>
+          <select id="optEnemy"><option value="claude">Claude</option><option value="chatgpt" selected>ChatGPT</option><option value="grok">Grok</option><option value="copilot">Copilot</option><option value="deepseek">DeepSeek</option></select></div>
+        <p id="optFactionNote" class="note factionNote"></p>
+        <div class="row"><label for="optFF">Friendly fire</label><input type="checkbox" id="optFF" /></div>
+        <button id="btnStart" class="play"><span class="ico">▶</span>Play offline</button>
+        <div class="controls">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Shift</kbd> sprint</span><span><kbd>Space</kbd> jump</span><span><kbd>C</kbd> crouch</span>
+          <span><kbd>Hold LMB</kbd> draw · release to loose</span><span><kbd>RMB</kbd> zoom</span><span><kbd>F</kbd> knife</span><span><kbd>Q</kbd> bandage</span>
+          <span><kbd>E</kbd> pick up arrows (by a bush: its credit)</span><span><kbd>V</kbd> third person</span><span><kbd>Tab</kbd> scores</span><span><kbd>F3</kbd> performance</span>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -189,7 +196,7 @@
       <h2 id="pauseTitle">Paused</h2>
       <p id="pParty" class="newcode party hidden">Party code <b id="pPartyCode"></b> <button id="pPartyCopy" class="secondary small">Copy</button></p>
       <div class="row" id="pFFRow"><label>Friendly fire</label><input type="checkbox" id="pFF" /></div>
-      <button id="btnResume">Resume</button>
+      <button id="btnResume" class="play"><span class="ico">▶</span>Resume</button>
       <div class="btnRow"><button id="btnPauseSettings" class="secondary">Settings</button><button id="btnPauseFriends" class="secondary">Friends</button></div>
       <button id="btnPauseAdmin" class="secondary hidden">Admin panel</button>
       <button id="btnQuit" class="secondary">Quit to menu</button>
@@ -204,7 +211,7 @@
       <div id="roundTable"></div>
       <p id="roundSilver" class="roundSilver"></p>
       <p id="roundWait" class="note"></p>
-      <button id="btnNext">Next round</button>
+      <button id="btnNext" class="play">Next round</button>
       <button id="btnMenu" class="secondary">Main menu</button>
     </div>
   </div>
@@ -215,4 +222,4 @@
     <div id="invHint"></div>
   </div>
 
-  <div id="loading" class="overlay"><div class="panel"><h2>Growing the forest…</h2></div></div>
+  <div id="loading" class="overlay"><div class="panel loadingPanel"><div class="loadArrow" aria-hidden="true">➶</div><h2>Growing the forest…</h2><div class="loadBar"><i></i></div></div></div>

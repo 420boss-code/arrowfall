@@ -1,5 +1,6 @@
 // Start, online (servers and parties), friends, settings, pause, admin and end-of-round menus.
 import { NetClient } from '../net/NetClient.js';
+import { segmented, MAP_LABELS, MODE_LABELS, DIFF_LABELS } from './segmented.js';
 import { escapeHtml } from '../core/utils.js';
 import { LayoutPicker } from './LayoutPicker.js';
 import { buildSettingsPanel, resetSettings } from './Settings.js';
@@ -35,6 +36,10 @@ export class Menus {
 
     // ---- start menu (offline)
     if (store('arrowfall-map') === 'christmas') $('optMap').value = 'christmas';
+    // short option lists become tap-to-pick chips
+    segmented($('optMap'), MAP_LABELS); segmented($('optMode'), MODE_LABELS); segmented($('optDiff'), DIFF_LABELS);
+    segmented($('newMap'), MAP_LABELS); segmented($('newMode'), MODE_LABELS); segmented($('newDiff'), DIFF_LABELS);
+    segmented($('newWho'), { party: '🔒 Party – code only', public: '🌍 Public – listed' });
     this.offlineLayout = new LayoutPicker($('optLayout'), { bots: false, initial: store('arrowfall-layout') || '20v20', onChange: (v) => lockModeForFfa($('optMode'), v.type === 'ffa') });
     $('btnStart').addEventListener('click', () => {
       store('arrowfall-layout', this.offlineLayout.preset);
