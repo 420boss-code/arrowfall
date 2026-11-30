@@ -1,5 +1,6 @@
 // Start, online (servers and parties), friends, settings, pause, admin and end-of-round menus.
 import { NetClient } from '../net/NetClient.js';
+import { MAPS, mapSummary } from '../world/maps.js';
 import { segmented, MAP_LABELS, MODE_LABELS, DIFF_LABELS } from './segmented.js';
 import { escapeHtml } from '../core/utils.js';
 import { LayoutPicker } from './LayoutPicker.js';
@@ -35,7 +36,15 @@ export class Menus {
     this.returnTo = 'startMenu';
 
     // ---- start menu (offline)
-    if (store('arrowfall-map') === 'christmas') $('optMap').value = 'christmas';
+    // every map in both map pickers, with a line spelling out its six settings
+    for (const id of ['optMap', 'newMap']) {
+      $(id).innerHTML = Object.entries(MAPS).map(([k, m]) => `<option value="${k}">${escapeHtml(m.name)} – ${escapeHtml(m.blurb)}</option>`).join('');
+      const info = () => { $(id + 'Info').innerHTML = `<b>${escapeHtml(MAPS[$(id).value].name)}</b> · ${escapeHtml(mapSummary($(id).value))}`; };
+      $(id).addEventListener('change', info);
+      this[id + 'Info'] = info;
+    }
+    if (MAPS[store('arrowfall-map')]) $('optMap').value = store('arrowfall-map');
+    this.optMapInfo(); this.newMapInfo();
     // short option lists become tap-to-pick chips
     segmented($('optMap'), MAP_LABELS); segmented($('optMode'), MODE_LABELS); segmented($('optDiff'), DIFF_LABELS);
     segmented($('newMap'), MAP_LABELS); segmented($('newMode'), MODE_LABELS); segmented($('newDiff'), DIFF_LABELS);
@@ -485,7 +494,7 @@ export class Menus {
       const list = await res.json();
       if (!list.length) { body.innerHTML = '<tr><td colspan="6">No public servers right now – start one below.</td></tr>'; return; }
       body.innerHTML = list.map((s) => `<tr>
-        <td><b>${escapeHtml(s.name)}</b>${s.map === 'christmas' ? ' <span class="mapTag">❄ Christmas</span>' : ''}</td>
+        <td><b>${escapeHtml(s.name)}</b>${s.map && s.map !== 'classic' && MAPS[s.map] ? ` <span class="mapTag">${MAPS[s.map].icon} ${escapeHtml(MAPS[s.map].name)}</span>` : ''}</td>
         <td>${escapeHtml(s.layout || '20 v 20')}</td>
         <td>${s.ffa ? 'Free-for-all' : MODE_NAMES[s.mode] || escapeHtml(s.mode)}${s.ff && !s.ffa ? ' · FF' : ''}</td>
         <td>${DIFF_NAMES[s.difficulty] || escapeHtml(s.difficulty)}</td>

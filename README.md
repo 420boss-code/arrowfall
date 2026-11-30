@@ -123,14 +123,32 @@ Changes made in the admin panel (names, revocations, factions, admin password) a
 
 ## Maps
 
-Pick a map on the start menu (or when you create an online server). Your choice for bot battles is remembered in this browser.
+Pick a map on the start menu (or when you create an online server). Under the map buttons, a line spells out the map's six settings. Your choice for bot battles is remembered in this browser.
 
-- **Greenwood** – the original: dense mixed forest round an open field 80 m across, with rocks and fallen logs.
-- **Christmas Wood** – a winter dusk. About half as many trees (1,753 against 3,208), no clearing – the wood runs straight through the middle – and snow everywhere: on the ground, dusted on top of every tree and bush, and falling round you. Three quarters of the trees are hung with twinkling fairy lights in six colours, with a gold star on top of each lit pine. Forty-six blocky snowmen (with top hats, scarves and carrot noses) stand in for the field rocks and logs: they block arrows and movement, so they make good cover. Every knife is a candy cane, and knife kills show 🍬 in the kill feed.
+Every map is a recipe of six settings (`src/world/maps.js`):
 
-Online, one always-on public server, **Frostholm**, runs Christmas Wood, and the server list marks it with a ❄ tag. The server and every player build the map from the same seed, so herbs, snowmen and cover line up for everyone.
+| Setting | What it changes |
+|---|---|
+| **Season** | Summer, autumn, winter or spring: ground and grass colours, flowers, the sun's colour and height, the sky and haze. In autumn the broadleaf trees, bushes and ferns turn red, orange and gold, tree by tree; in spring about two in five broadleaf trees blossom pink; in winter snow settles on top of everything. Pines stay green. |
+| **Trees** | How full the forest is, in per cent (82% is the original dense wood) |
+| **Decoration** | The map's own props, built in code in the blocky style (`src/world/decorations.js`). The solid ones block movement and arrows, so they work as cover, and they show on the minimap. |
+| **Clearing** | Radius of the open field in the middle, in metres (0 means the wood runs straight through) |
+| **Hills** | How far the forest floor rises and falls, in metres |
+| **Weather** | Clear, snow, rain, falling leaves or fog: particles, cloud cover, haze and light |
 
-How it works: `src/world/maps.js` holds each map's overrides on `CONFIG.map` and `CONFIG.forest`; `Game.setMap()` rebuilds the terrain, forest, herbs and minimap between matches (the server runs many rooms at once, so the shared config is never changed). The snow, lights, snowmen, snowfall and candy cane are built in code in `src/world/christmas.js`; the snow on the foliage is a shader switch shared by every wind-swayed material. Christmas Wood draws fewer triangles than Greenwood (about 1.0 million against 1.3 million from the same spot).
+| Map | Season | Trees | Decoration | Clearing | Hills | Weather |
+|---|---|---|---|---|---|---|
+| 🌲 **Greenwood** | Summer | 82% (3,208) | Rocks and fallen logs | 40 m | 2.2 m, gentle | Clear |
+| 🎄 **Christmas Wood** | Winter dusk | 42% (1,753) | 46 snowmen; fairy lights and gold stars on the trees; candy-cane knives | None | 2.2 m, gentle | Snowfall |
+| 🍂 **Ember Hollow** | Autumn, golden afternoon | 60% (2,440) | 38 hay bales and 8 scarecrows (cover), 221 pumpkins and 41 glowing jack-o'-lanterns | 30 m | 4.5 m, rolling | Falling leaves |
+| 🌸 **Blossom Vale** | Spring | 35% (1,223) | A stone circle of 12 standing stones round an altar in the meadow, and 22 lone standing stones in the wood | 58 m, wide | 1.2 m, flat | Rain |
+| ⛰️ **Misty Highlands** | Summer | 55% (2,250) | 30 ruined walls and 6 crumbling towers (cover), and 16 campfires with flickering flames | 22 m, small | 9 m, steep (the floor spans about 24 m from lowest to highest) | Fog |
+
+The glowing parts (Christmas lights, jack-o'-lanterns, flames) are brighter than white, so on Medium graphics and above they bloom, and they flicker or twinkle on their own. Rain falls as thin streaks under heavy grey cloud; fog shortens how far you can see, which makes the highlands a game of ambushes; leaves drift and flutter down in autumn colours.
+
+Online, one always-on public server, **Frostholm**, runs Christmas Wood. The server list tags every non-Greenwood room with its map. The server and every player build the map from the same seed, so herbs, props and cover line up for everyone.
+
+How it works: `mapProfile()` turns a recipe into settings for the terrain and forest, plus one look made by merging the season's and the weather's (sky, haze, light, colour grade, glow). `Game.setMap()` rebuilds the terrain, forest, props, herbs and minimap between matches; the server runs many rooms at once, so the shared config is never changed. The season reaches the trees through three switches in the shared foliage shader (`uSnow`, `uAutumn`, `uBlossom`); weather particles live in `src/world/weather.js`. A new map is one entry in `MAPS`.
 
 ## Unity version (starter)
 

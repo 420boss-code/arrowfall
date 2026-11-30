@@ -33,6 +33,7 @@ export function segmented(select, labels = {}) {
   sync();
 }
 
-export const MAP_LABELS = { classic: '🌲 Greenwood', christmas: '🎄 Christmas Wood' };
+import { MAPS } from '../world/maps.js';
+export const MAP_LABELS = Object.fromEntries(Object.entries(MAPS).map(([id, m]) => [id, `${m.icon} ${m.name}`]));
 export const MODE_LABELS = { tdm: '⚔️ Team Deathmatch', kotf: '👑 King of the Field' };
 export const DIFF_LABELS = { easy: '🙂 Easy', normal: '😐 Normal', hard: '😈 Hard' };

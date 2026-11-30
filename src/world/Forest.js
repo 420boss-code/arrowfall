@@ -6,7 +6,8 @@ import { mulberry32, segmentSphere, segmentVerticalCapsule, clamp } from '../cor
 import { mergeSimple } from './Terrain.js';
 import { pineGeometry, broadleafGeometry, trunkGeometry, bushGeometry, fernGeometry, windMaterial, addWind } from './foliage.js';
 import { mapProfile } from './maps.js';
-import { snowmanGeometry, snowmanMaterial, fairyLightGeometry, fairyLightMaterial, LIGHT_COLOURS, radialProfile } from './christmas.js';
+import { placeDecorations, kindParts, KINDS } from './decorations.js';
+import { fairyLightGeometry, fairyLightMaterial, LIGHT_COLOURS, radialProfile } from './christmas.js';
 
 const CELL = 5;
 
@@ -49,10 +50,11 @@ export class Forest {
     this.spawnPoints = { red: [], blue: [] };
     this._makeSpawnPoints();
     this._place();
-    this.snowmen = [];
-    if (this.profile.christmas) this._placeSnowmen(this.profile.snowmen || 40);
+    // the map's own props (decorations.js): placed in every role, since some are solid cover
+    this.decor = placeDecorations(this, this.profile.decoration, (o) => this._addObstacle(o));
+    this.snowmen = this.decor.filter((d) => d.kind === 'snowman');
     if (visual) this._buildMeshes();
-    if (visual && this.snowmen.length) this._buildSnowmen();
+    if (visual && this.decor.length) this._buildDecor();
     this._buildProps();
     this.mark = new Uint32Array(this.obstacles.length);
   }
@@ -140,38 +142,31 @@ export class Forest {
     return best;
   }
 
-  // Snowmen (Christmas map): solid cover scattered through the wood, clear of trees and spawns.
-  _placeSnowmen(count) {
-    const rand = mulberry32(this.M.seed + 555);
-    const lim = this.half - 12;
-    for (let tries = 0; this.snowmen.length < count && tries < count * 40; tries++) {
-      const x = (rand() - 0.5) * 2 * lim, z = (rand() - 0.5) * 2 * lim;
-      if (this._nearSpawn(x, z, 7)) continue;
-      let blocked = false;
-      this._query(x - 2, z - 2, x + 2, z + 2, (o) => { if (!o.canopy && Math.hypot(o.x - x, o.z - z) < o.r + 1.3) blocked = true; });
-      if (blocked || this.snowmen.some((m) => Math.hypot(m.x - x, m.z - z) < 9)) continue;
-      const s = 0.95 + rand() * 0.25, y = this.terrain.height(x, z);
-      const sm = { x, y, z, s, rot: rand() * Math.PI * 2 };
-      this.snowmen.push(sm);
-      this._addObstacle({ kind: K_SPHERE, x, y: y + 0.5 * s, z, r: 0.62 * s, solid: true, snowman: true });
-      this._addObstacle({ kind: K_SPHERE, x, y: y + 1.2 * s, z, r: 0.45 * s, solid: true, snowman: true });
+  // One instanced mesh per part per kind of prop (a lantern is a pumpkin plus a glowing face).
+  _buildDecor() {
+    const byKind = new Map();
+    for (const d of this.decor) { if (!byKind.has(d.kind)) byKind.set(d.kind, []); byKind.get(d.kind).push(d); }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    this.decorMeshes = [];
+    for (const [kind, items] of byKind) {
+      for (const part of kindParts(kind)) {
+        const mesh = new THREE.InstancedMesh(part.geo, part.mat, items.length);
+        items.forEach((d, i) => {
+          q.setFromAxisAngle(up, d.rot);
+          m.compose(p.set(d.x, d.y - 0.04, d.z), q, sc.setScalar(d.s));
+          mesh.setMatrixAt(i, m);
+        });
+        mesh.castShadow = part.shadow; mesh.receiveShadow = part.shadow;
+        mesh.computeBoundingSphere();
+        mesh.matrixAutoUpdate = false;
+        this.scene.add(mesh);
+        this.decorMeshes.push(mesh);
+      }
     }
   }
 
-  _buildSnowmen() {
-    const mesh = new THREE.InstancedMesh(snowmanGeometry(), snowmanMaterial(), this.snowmen.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    this.snowmen.forEach((sm, i) => {
-      q.setFromAxisAngle(up, sm.rot);
-      m.compose(new THREE.Vector3(sm.x, sm.y - 0.04, sm.z), q, new THREE.Vector3(sm.s, sm.s, sm.s));
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    mesh.matrixAutoUpdate = false;
-    this.scene.add(mesh);
-    this.snowmanMesh = mesh;
-  }
+  // minimap colour of a solid prop, or null
+  static decorColour(kind) { return (KINDS[kind] && KINDS[kind].map) || null; }
 
   // Fairy lights (Christmas map): a spiral of twinkling bulbs round a tree's outline, and a gold
   // star on top of the pines. Returns one instanced mesh for the chunk, or null.
@@ -238,9 +233,9 @@ export class Forest {
     const mats = {
       trunk: new THREE.MeshLambertMaterial({ vertexColors: true }),
       pine: windMaterial({ amp: 0.022, uniforms }),
-      broad: windMaterial({ amp: 0.03, uniforms }),
-      bush: windMaterial({ amp: 0.04, uniforms }),
-      fern: windMaterial({ amp: 0.12, twoSided: true, uniforms }),
+      broad: windMaterial({ amp: 0.03, autumn: true, blossom: true }),   // deciduous: turns in autumn, flowers in spring
+      bush: windMaterial({ amp: 0.04, autumn: true, blossom: true }),
+      fern: windMaterial({ amp: 0.12, twoSided: true, autumn: true }),
     };
     const nC = Math.ceil(this.M.size / this.F.chunkSize);
     const chunks = Array.from({ length: nC * nC }, () => ({ trunk: [], pine: [], broad: [], bush: [], fern: [], model: new Map() }));
@@ -266,7 +261,9 @@ export class Forest {
     }
     // wind-swayed copies of the loaded models' materials
     for (const list of Object.values(models)) for (const model of list) {
-      for (const part of model.parts) if (!part.windy) { addWind(part.material, { amp: model.parts.length && list === models.bush ? 0.04 : 0.012, uniforms }); part.windy = true; }
+      // pines are evergreen; broadleaf trees and bushes turn in autumn and blossom in spring
+      const deciduous = list !== models.pine;
+      for (const part of model.parts) if (!part.windy) { addWind(part.material, { amp: list === models.bush ? 0.04 : 0.012, autumn: deciduous, blossom: deciduous }); part.windy = true; }
     }
     // ferns carpet the forest floor (visual only: no collision, no effect on sight)
     for (let k = 0; k < this.F.fernCount; k++) {
@@ -364,7 +361,7 @@ export class Forest {
           parts.push(made);
         }
       }
-      if (this.profile.christmas) {
+      if (this.profile.lightsShare > 0) {
         // fairy lights on the trees, sized to each tree as drawn
         const lit = [];
         for (const [model, items] of c.model) {

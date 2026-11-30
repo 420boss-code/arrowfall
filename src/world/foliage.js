@@ -218,23 +218,27 @@ export function flowerGeometry() {
 // ---------------------------------------------------------------- wind
 // Patch a Lambert material so instances sway: amplitude grows with local height.
 // Two-sided foliage also gets its normals forced to face the light (no black backsides).
-export function windMaterial({ amp = 0.03, gust = 0, twoSided = false }) {
+export function windMaterial({ amp = 0.03, gust = 0, twoSided = false, autumn = false, blossom = false }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: twoSided ? THREE.DoubleSide : THREE.FrontSide });
-  return addWind(mat, { amp, gust, twoSided });
+  return addWind(mat, { amp, gust, twoSided, autumn, blossom });
 }
 
 // One clock and one snow switch for every wind-swayed material, shared across world rebuilds
 // (materials of loaded models outlive a map change, so they can't hold a per-terrain uniform).
-export const WORLD_UNIFORMS = { uTime: { value: 0 }, uSnow: { value: 0 } };
+export const WORLD_UNIFORMS = { uTime: { value: 0 }, uSnow: { value: 0 }, uAutumn: { value: 0 }, uBlossom: { value: 0 } };
 
-// Add wind sway to any material (used for loaded tree models too). With snow on (uSnow, the
-// Christmas map), faces that point upwards are dusted white.
-export function addWind(mat, { amp = 0.03, gust = 0, twoSided = false, snow = true }) {
+// Add wind sway to any material (used for loaded tree models too). The season shows here too:
+//   snow (uSnow, winter)       faces that point upwards are dusted white
+//   autumn (uAutumn)           green leaves turn red, orange or gold, tree by tree – deciduous only
+//   blossom (uBlossom, spring) about two trees in five flower pink
+export function addWind(mat, { amp = 0.03, gust = 0, twoSided = false, snow = true, autumn = false, blossom = false }) {
   const uniforms = WORLD_UNIFORMS;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uSnow = uniforms.uSnow;
-    sh.vertexShader = 'uniform float uTime;\nuniform float uSnow;\nvarying float vSnow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+    sh.uniforms.uAutumn = uniforms.uAutumn;
+    sh.uniforms.uBlossom = uniforms.uBlossom;
+    sh.vertexShader = 'uniform float uTime;\nuniform float uSnow;\nvarying float vSnow;\nvarying float vSeed;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ip = instanceMatrix[3].xyz;
@@ -244,18 +248,26 @@ export function addWind(mat, { amp = 0.03, gust = 0, twoSided = false, snow = tr
         vec3 wn = mat3(modelMatrix) * objectNormal;
       #endif
       vSnow = ${snow ? 'uSnow * smoothstep(0.2, 0.7, normalize(wn).y)' : '0.0'};
+      vSeed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453); // one random number per tree
       float ph = ip.x * 0.31 + ip.z * 0.23;
       float hgt = max(position.y, 0.0);
       float g = ${gust.toFixed(3)} * (0.5 + 0.5 * sin(ip.x * 0.12 + ip.z * 0.05 + uTime * 1.6));
       transformed.x += (sin(uTime * 1.5 + ph) * ${amp.toFixed(4)} + g) * hgt;
       transformed.z += (cos(uTime * 1.2 + ph * 1.3) * ${(amp * 0.7).toFixed(4)} + g * 0.4) * hgt;
     `);
-    sh.fragmentShader = 'varying float vSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    const season = autumn || blossom ? `
+      float leafy = smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 0.95);
+      float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      ${autumn ? `vec3 fall = vSeed < 0.3 ? vec3(0.8, 0.2, 0.06) : vSeed < 0.68 ? vec3(0.92, 0.46, 0.08) : vec3(0.9, 0.72, 0.16);
+      diffuseColor.rgb = mix(diffuseColor.rgb, fall * (0.5 + lum * 1.8), uAutumn * leafy * (0.7 + 0.3 * vSeed));` : ''}
+      ${blossom ? `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.7, 0.82) * (0.6 + lum * 1.5), uBlossom * leafy * step(vSeed, 0.4) * 0.85);` : ''}` : '';
+    sh.fragmentShader = 'uniform float uAutumn;\nuniform float uBlossom;\nvarying float vSnow;\nvarying float vSeed;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
+      ${season}
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.94, 1.0), vSnow);
     `);
     if (twoSided) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
-  mat.customProgramCacheKey = () => `wind-${amp}-${gust}-${twoSided}-${snow}`;
+  mat.customProgramCacheKey = () => `wind-${amp}-${gust}-${twoSided}-${snow}-${autumn}-${blossom}`;
   return mat;
 }

@@ -15,21 +15,21 @@ export class Minimap {
 
   // Called again when the map changes (Game.setMap).
   _prerender() {
-    const M = this.game.terrain.M, snowy = this.game.terrain.snowy;
+    const M = this.game.terrain.M, mm = this.game.terrain.look.minimap; // the season's colours
     const size = CONFIG.map.size * PX_PER_M;
     const bg = document.createElement('canvas');
     bg.width = bg.height = size;
     const c = bg.getContext('2d');
-    c.fillStyle = snowy ? '#cfd9e6' : '#26381f';
+    c.fillStyle = mm.floor;
     c.fillRect(0, 0, size, size);
     const half = CONFIG.map.size / 2;
     if (M.fieldRadius > 0) {
-      c.fillStyle = '#7fa651';
+      c.fillStyle = mm.field;
       c.beginPath();
       c.arc(size / 2, size / 2, M.fieldRadius * PX_PER_M, 0, Math.PI * 2);
       c.fill();
     }
-    c.fillStyle = snowy ? 'rgba(34, 70, 52, 0.85)' : 'rgba(18, 40, 14, 0.9)';
+    c.fillStyle = mm.trees;
     for (const t of this.game.forest.trees) {
       c.beginPath();
       c.arc((t.x + half) * PX_PER_M, (t.z + half) * PX_PER_M, Math.max(1.2, t.canopyW * 0.35 * PX_PER_M), 0, Math.PI * 2);
@@ -47,10 +47,13 @@ export class Minimap {
       c.lineTo((l.x + dx + half) * PX_PER_M, (l.z + dz + half) * PX_PER_M);
       c.stroke();
     }
-    // snowmen: white with a dark outline so they show on the snow
-    c.fillStyle = '#ffffff'; c.strokeStyle = '#3b4a60'; c.lineWidth = 1.5;
-    for (const m of this.game.forest.snowmen || []) {
-      c.beginPath(); c.arc((m.x + half) * PX_PER_M, (m.z + half) * PX_PER_M, 2.6, 0, Math.PI * 2); c.fill(); c.stroke();
+    // solid props (snowmen, hay bales, standing stones, ruins…): a dot each, outlined so they show
+    c.strokeStyle = 'rgba(20, 24, 30, 0.7)'; c.lineWidth = 1.5;
+    for (const d of this.game.forest.decor || []) {
+      const col = this.game.forest.constructor.decorColour(d.kind);
+      if (!col) continue;
+      c.fillStyle = col;
+      c.beginPath(); c.arc((d.x + half) * PX_PER_M, (d.z + half) * PX_PER_M, d.kind === 'tower' ? 4.5 : 2.6, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     this.bg = bg;
   }

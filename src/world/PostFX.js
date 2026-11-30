@@ -106,14 +106,15 @@ export class PostFX {
       t.shadowMapSize = q.shadowMap;
       if (t.ground && t.ground.material.map) { t.ground.material.map.anisotropy = Math.min(q.aniso, this.renderer.capabilities.getMaxAnisotropy()); t.ground.material.map.needsUpdate = true; }
     }
-    if (this.grade) {
-      const u = this.grade.uniforms, xmas = !!(game.map && game.map.christmas);
-      u.uSaturation.value = xmas ? 1.05 : 1.12;
-      u.uWarm.value.set(...(xmas ? [1.05, 0.99, 0.93] : [1.03, 1.0, 0.95]));
-      u.uCool.value.set(...(xmas ? [0.92, 0.97, 1.08] : [0.95, 0.99, 1.05]));
-      u.uVignette.value = xmas ? 0.38 : 0.3;
+    if (this.grade && game.map) {
+      // the season's grade, adjusted by the weather (maps.js)
+      const u = this.grade.uniforms, g = game.map.grade;
+      u.uSaturation.value = g.saturation;
+      u.uWarm.value.set(...g.warm);
+      u.uCool.value.set(...g.cool);
+      u.uVignette.value = g.vignette;
     }
-    if (this.bloom) this.bloom.strength = q.bloom * (game.map && game.map.christmas ? 1.35 : 1); // the lights deserve it
+    if (this.bloom) this.bloom.strength = q.bloom * (game.map && game.map.grade ? game.map.grade.bloom : 1); // lights, lanterns and fires
   }
 
   setSize(w, h) {

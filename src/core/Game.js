@@ -28,7 +28,8 @@ import { loadSettings, applySettings } from '../ui/Settings.js';
 import { propGeometries } from '../world/propModels.js';
 import { mapProfile, cleanMapId, MAPS } from '../world/maps.js';
 import { WORLD_UNIFORMS } from '../world/foliage.js';
-import { Snowfall, candyCaneGeometry } from '../world/christmas.js';
+import { candyCaneGeometry } from '../world/christmas.js';
+import { WeatherParticles } from '../world/weather.js';
 import { PostFX } from '../world/PostFX.js';
 import { doctrineFor } from '../ai/doctrines.js';
 import { Market, EARN } from '../ui/Market.js';
@@ -193,15 +194,22 @@ export class Game {
   // Map-specific looks that live outside the world: snow on the foliage, falling snow, candy canes.
   _applyMapLooks() {
     const xmas = !!this.map.christmas;
-    WORLD_UNIFORMS.uSnow.value = xmas ? 1 : 0;
+    // the season on every tree and bush (foliage.js)
+    WORLD_UNIFORMS.uSnow.value = this.map.season === 'winter' ? 1 : 0;
+    WORLD_UNIFORMS.uAutumn.value = this.map.season === 'autumn' ? 1 : 0;
+    WORLD_UNIFORMS.uBlossom.value = this.map.season === 'spring' ? 1 : 0;
     const cane = xmas ? candyCaneGeometry() : null;
     this.archerRenderer.setKnifeStyle(xmas, cane);
     if (this.headless) return;
     this.viewModel.setKnifeStyle(xmas, cane);
     if (this.postfx && this.postfx.level) this.postfx.applyToWorld(this); // new sun and ground: shadows, filtering, grade
-    if (xmas && !this.snowfall) this.snowfall = new Snowfall(this.scene);
-    if (!xmas && this.snowfall) { this.snowfall.dispose(); this.snowfall = null; }
+    // weather particles: snow, rain or falling leaves
+    const kind = this.map.particles;
+    if (this.weatherFx && this.weatherFx.kind !== kind) { this.weatherFx.dispose(); this.weatherFx = null; }
+    if (kind && !this.weatherFx) this.weatherFx = new WeatherParticles(this.scene, kind);
   }
+
+  get snowfall() { return this.weatherFx && this.weatherFx.kind === 'snow' ? this.weatherFx : null; }
 
   get mapName() { return (MAPS[this.mapId] || MAPS.classic).name; }
 
@@ -1190,7 +1198,7 @@ export class Game {
     if (this.state !== 'paused') {
       const cp = this.camera.position;
       this.terrain.updateAtmosphere(cp, dt);
-      if (this.snowfall) this.snowfall.update(this.camera, this.renderer);
+      if (this.weatherFx) this.weatherFx.update(this.camera, this.renderer);
       this.forest.updateLOD(cp);
       // first person hides your own body (also while the death camera falls through where it was)
       const fpHide = this.player.firstPerson && (this.me.alive || this.me.deathTime < 1.8) && this.state === 'playing';

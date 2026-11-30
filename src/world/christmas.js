@@ -1,4 +1,4 @@
-// Christmas map pieces: blocky snowmen, twinkling fairy lights, falling snow and the candy cane that
+// Christmas map pieces: blocky snowmen, twinkling fairy lights and the candy cane that
 // replaces the knife. Everything is built in code in the game's blocky pixel style (no image files).
 import * as THREE from 'three';
 import { mergeSimple } from './Terrain.js';
@@ -6,7 +6,7 @@ import { WORLD_UNIFORMS } from './foliage.js';
 import { mulberry32 } from '../core/utils.js';
 
 // A box with flat per-vertex colours (slightly varied per face for a hand-made look), ready to merge.
-function box(w, h, d, x, y, z, colour, { rx = 0, rz = 0, ry = 0, rand = null, shade = 0.06 } = {}) {
+export function box(w, h, d, x, y, z, colour, { rx = 0, rz = 0, ry = 0, rand = null, shade = 0.06 } = {}) {
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   g.deleteAttribute('uv');
   if (rx) g.rotateX(rx);
@@ -99,66 +99,7 @@ export function radialProfile(model, bands = 12) {
   return out;
 }
 
-// ---------------------------------------------------------------- falling snow
-// Square pixel flakes fixed in the world but wrapped into a box round the camera, so the snow
-// never runs out and never swims as you move. All motion is in the vertex shader.
-export class Snowfall {
-  constructor(scene, { count = 5000, box = 70, height = 34 } = {}) {
-    const r = mulberry32(1225);
-    const pos = new Float32Array(count * 3), speed = new Float32Array(count), size = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      pos[i * 3] = r() * box; pos[i * 3 + 1] = r() * height; pos[i * 3 + 2] = r() * box;
-      speed[i] = 0.6 + r() * 0.8;
-      size[i] = 0.045 + r() * 0.05;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    this.uniforms = { uTime: WORLD_UNIFORMS.uTime, uCam: { value: new THREE.Vector3() }, uBox: { value: box }, uH: { value: height }, uScale: { value: 500 } };
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false, fog: false,
-      vertexShader: `
-        uniform float uTime; uniform vec3 uCam; uniform float uBox; uniform float uH; uniform float uScale;
-        attribute float aSpeed; attribute float aSize;
-        varying float vAlpha;
-        void main() {
-          vec3 p = position;
-          p.y -= uTime * aSpeed * 1.3;
-          p.x += sin(uTime * 0.7 * aSpeed + position.z) * 0.7 + uTime * 0.35;   // a light breeze
-          p.z += cos(uTime * 0.5 * aSpeed + position.x) * 0.7;
-          vec3 w;
-          w.xz = uCam.xz + mod(p.xz - uCam.xz + uBox * 0.5, uBox) - uBox * 0.5;
-          w.y = uCam.y + mod(p.y - uCam.y + uH * 0.35, uH) - uH * 0.35;
-          vec4 mv = viewMatrix * vec4(w, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = max(1.0, aSize * uScale / -mv.z);
-          float d = length(w.xz - uCam.xz);
-          vAlpha = 1.0 - smoothstep(uBox * 0.3, uBox * 0.5, d);
-        }`,
-      fragmentShader: `
-        varying float vAlpha;
-        void main() { gl_FragColor = vec4(0.97, 0.98, 1.0, vAlpha * 0.9); }`,
-    });
-    this.points = new THREE.Points(geo, mat);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 2;
-    scene.add(this.points);
-    this.scene = scene;
-  }
-
-  update(camera, renderer) {
-    this.uniforms.uCam.value.copy(camera.position);
-    const h = renderer.domElement ? renderer.domElement.height : 720;
-    this.uniforms.uScale.value = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-  }
-
-  dispose() {
-    this.scene.remove(this.points);
-    this.points.geometry.dispose();
-    this.points.material.dispose();
-  }
-}
+// Falling snow is now one of the weather kinds in weather.js.
 
 // ---------------------------------------------------------------- candy cane (the Christmas knife)
 // Same frame as the knife: grip at the origin, shaft along -Z, hook curling up at the far end.
