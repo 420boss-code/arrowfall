@@ -28,7 +28,8 @@ export const KINDS = {
 
 // Each map's set. Christmas also hangs fairy lights on the trees (Forest._buildLights).
 export const DECORATIONS = {
-  rocksLogs: { kinds: [] },        // Greenwood: field rocks and fallen logs (Forest._buildProps)
+  rocksLogs: { kinds: [] },
+  none:      { kinds: [] },        // Greenwood: field rocks and fallen logs (Forest._buildProps)
   christmas: { kinds: ['snowman'] },
   harvest:   { kinds: ['haybale', 'scarecrow', 'pumpkin', 'lantern'] },
   stones:    { kinds: ['standing', 'altar', 'menhir'] },

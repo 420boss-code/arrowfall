@@ -2,6 +2,7 @@
 // moving, drawing, jumping or being hit), healing herbs around the map, and a log of recent hits
 // for the death recap. Authoritative offline and on the server; clients only mirror the results.
 import * as THREE from 'three';
+import { herbSpots } from '../story/world.js';
 import { CONFIG } from '../config.js';
 import { mulberry32 } from '../core/utils.js';
 import { fernGeometry, addWind } from '../world/foliage.js';
@@ -126,6 +127,11 @@ export class Health {
     const M = g.terrain.M;
     const rand = mulberry32(M.seed + 4242);
     const spots = [];
+    if (g.terrain.story) {
+      // story mode: herbs along the roads and round the camps
+      this.herbs = herbSpots(rand).map(([x, z], idx) => ({ idx, x, z, y: g.terrain.height(x, z), ready: true, readyAt: 0, grow: 1 }));
+      return;
+    }
     for (let i = 0; i < H.herbsField; i++) {
       const a = (i / H.herbsField) * Math.PI * 2 + 0.6, r = 18 + rand() * 12;
       spots.push([Math.cos(a) * r, Math.sin(a) * r]);

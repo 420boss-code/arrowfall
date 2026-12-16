@@ -121,6 +121,27 @@ The maths page is public. Typing **1+1** asks for a code, and the server sends n
 
 Changes made in the admin panel (names, revocations, factions, admin password) are saved to `data/auth.json`, which Render's free tier wipes on every restart. Player codes themselves are never lost. For a block that must survive restarts, add the number to `REVOKED_PLAYERS`.
 
+## Story mode: Eldermoor
+
+**📖 Story mode** on the start menu opens a single-player story of one to two hours, **The Iron Warden**, set in Eldermoor: a land 1.5 km across, 25 times the area of a battle map. It saves in this browser, so you can stop and carry on later (Continue), or start again (New story).
+
+**The land** (`src/story/world.js`, `scenery.js`). Most of it is the battle maps' forest, grown over the whole land from the same recipe: 78,000 trees and 49,000 bushes. Through it run dirt roads, and along them:
+
+- **Thornbury**, your village: thatched cottages round a green with a maypole and a well, the elder's longhouse, and **Holloway Farm** with fenced crop fields, a barn, hay bales and a windmill whose sails turn.
+- **Highmarket**, a walled town: an octagon of crenellated walls with corner towers and four gatehouses you walk under, a cobbled market square with stalls, lamps and a well, the Crooked Arrow inn, a smithy with a glowing forge, a chapel with a bell tower, barracks and streets of timber-framed houses.
+- **Ravenhold Castle** on a 24 m hill: curtain walls with towers and crimson banners, a gatehouse with a raised portcullis, and a keep.
+- Bandit camps (**Wolfstooth Crossing**, **Blackfen**, the **Fox's Den**), the **Old Quarry**, the ruined **North Watchtower**, the **Shrine of the Dawn** (a stone circle on a knoll, with a hermit's hut), the lake **Mirrormere** with a jetty and boat, and the **hunter's lodge** with an archery range. Mountains ring the edge.
+
+Buildings and walls block movement, arrows and sight like everything else (a new box obstacle in `Forest.js`). The ground is a painted colour map, with roads, cobbles, crop rows and the lake bed, under the usual blocky speckle. Forest chunks out of sight range are skipped, and the haze is tuned so you never see them pop in, so the big land draws about as much as a battle map.
+
+**The story** (`src/story/quests.js`). Lord Varrick, the Iron Warden, has taken Ravenhold, and his Grey Cloaks hold the roads. Seven main quests take you from driving raiders off Holloway Farm, through an ambush on the road to Highmarket, the Old Quarry, the deserters at the watchtower, the hermit Osric and the shards of the legendary blade **Dawnbringer**, to holding Highmarket's south gate against three waves with the militia, and storming Ravenhold with them to face Varrick in the yard. Four side quests: Tamsin's archery challenge (five targets in 45 seconds; you win a bigger quiver), a barrel of cider for the inn (one more bandage per life), Mira's lost brooch, and a bounty on Grimble the Fox.
+
+**Swords** (`src/story/weapons.js`). You start with your knife (F). Quests give you an **iron sword**, then a **steel sword**, then **Dawnbringer**, which glows. Each has more damage, longer reach and a wider swing; in first person a sword sweeps across the screen instead of stabbing. Enemy swordsmen charge with blades of their own, and Varrick has a greatsword.
+
+**People and fights** (`src/story/StoryDirector.js`, `npcs.js`). Twelve people stand at their posts, turn to face you and wave when they have work for you (a gold **!** or **?** over their heads). Press **E** to talk, pick things up and light braziers. Bandits, castle guards and the boss are borrowed from the game's pool of bots and ordered to guard their camp: they shoot, charge with swords, take cover and won't chase you across the map. The militia fight beside you at the gate and follow you into Ravenhold. Captains and champions are tougher, and Varrick calls for guards at half health. If you fall, you wake at the last village or town you passed. Settlements refill your quiver.
+
+**Finding your way.** The tracker shows the quest, the objective and how far it is; a gold diamond marks the objective on screen and on the minimap. **M** opens a map of the whole land, **J** the journal, and **T** switches the tracked quest. Quest rewards add silver for the marketplace and XP for the skill tree.
+
 ## Maps
 
 Pick a map on the start menu (or when you create an online server). Under the map buttons, a line spells out the map's six settings. Your choice for bot battles is remembered in this browser.
@@ -416,6 +437,14 @@ src/
             treeModels.js   loads Meshy (or any GLB) tree models: rebase, simplify, LOD, wind
             maps.js         the maps (Greenwood, Christmas Wood) as overrides on the map and forest settings
             christmas.js    snowmen, fairy lights, falling snow and the candy-cane knife
+  story/    world.js        Eldermoor's layout: places, roads, hills, the lake, where trees may grow
+            ground.js       the painted ground (roads, cobbles, fields, lake bed)
+            scenery.js      town, village, castle, camps and the rest, merged into a few meshes, with box obstacles
+            npcs.js         the people of Eldermoor
+            quests.js       the story: quests, dialogue, encounters, items, prologue and epilogue
+            StoryDirector.js runs it: quests, encounters, allies, items, checkpoints, rewards, saving
+            StoryUI.js      tracker, dialogue, banners, journal, world map, boss bar, markers
+            weapons.js      the knife and swords: stats and models
   entities/ Archer.js       shared archer state and movement physics
             ArcherRenderer.js  all 40 archers in 2 instanced draw calls with procedural animation and IK
             Player.js       player controls, crouch toggle, aiming and the first/third-person camera

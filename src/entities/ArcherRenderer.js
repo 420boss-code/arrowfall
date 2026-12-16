@@ -8,6 +8,7 @@ import { clamp, lerp, wrapAngle } from '../core/utils.js';
 import { arrowGeometry } from '../combat/Projectiles.js';
 import { COSMETICS } from '../core/items.js';
 import { voxelBowGeometry, clothTexture, faceTexture, skinTexture, hairTexture } from '../world/pixelArt.js';
+import { swordGeometry, weaponMaterial } from '../story/weapons.js';
 
 const C = CONFIG.colours;
 const PARTS = ['hips', 'torso', 'head', 'hood', 'uArmL', 'fArmL', 'uArmR', 'fArmR', 'thighL', 'shinL', 'thighR', 'shinR',
@@ -55,6 +56,8 @@ const VISUAL = typeof document !== 'undefined';
 
 export class ArcherRenderer {
   constructor(scene, archers, props = null) {
+    this.scene = scene;
+    this.swordMeshes = {}; // story mode: one instanced mesh per kind of sword, made when first needed
     this.archers = archers;
     this.max = archers.length;
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -204,7 +207,21 @@ export class ArcherRenderer {
     this.quivers.instanceMatrix.needsUpdate = true;
     this.handArrows.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
+    for (const m of Object.values(this.swordMeshes)) m.instanceMatrix.needsUpdate = true;
   }
+
+  _swordMesh(kind) {
+    if (this.swordMeshes[kind]) return this.swordMeshes[kind];
+    const m = new THREE.InstancedMesh(swordGeometry(kind), weaponMaterial(kind), this.max);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.castShadow = true; m.frustumCulled = false;
+    for (let i = 0; i < this.max; i++) m.setMatrixAt(i, ZERO);
+    this.scene.add(m);
+    return (this.swordMeshes[kind] = m);
+  }
+
+  // Hide archer i's sword (all kinds).
+  _noSword(i) { for (const m of Object.values(this.swordMeshes)) m.setMatrixAt(i, ZERO); }
 
   // Place an instanced prop: origin at p, local -Z along dir (blade / arrow), local +Y toward up.
   _orient(mesh, i, p, dir, up, scale, world) {
@@ -240,6 +257,7 @@ export class ArcherRenderer {
       if (!a._hidden) {
         for (let k = 0; k < NP; k++) this.boxes.setMatrixAt(base + k, ZERO);
         for (const m of [this.bows, this.knives, this.quivers, this.handArrows, this.heads]) m.setMatrixAt(i, ZERO);
+        this._noSword(i); a._swordKind = undefined;
         a._hidden = true;
       }
       this.bodyMatrices[i].makeTranslation(0, -500, 0);
@@ -479,13 +497,18 @@ export class ArcherRenderer {
     this._seg(base + 6, shR, elR, 0.12, 0.12, fwdT, world);
     this._seg(base + 7, elR, hdR, 0.12, 0.12, fwdT, world);
 
-    // --- knife: in the hand while stabbing (blade along the forearm), otherwise on the right hip
+    // --- knife (or a sword, in story mode): in the hand while stabbing (blade along the forearm),
+    //     otherwise at the right hip
+    const sk = a.melee && a.melee.model;
+    if (a._swordKind !== sk) { this._noSword(i); a._swordKind = sk; }
+    const blade = sk ? this._swordMesh(sk) : this.knives;
+    if (sk) this.knives.setMatrixAt(i, ZERO);
     if (stabbing && alive) {
-      const blade = W[12].subVectors(hdR, elR).normalize();
-      this._orient(this.knives, i, hdR, blade, UPV, 1, world);
+      const dirB = W[12].subVectors(hdR, elR).normalize();
+      this._orient(blade, i, hdR, dirB, UPV, 1, world);
     } else {
-      const hip = W[12].set(0, hipY + 0.02, 0).add(rotY(W[13], 0.22, 0, 0.03, tw * 0.35));
-      this._orient(this.knives, i, hip, W[13].set(0.05, -1, 0.1), fwdH, 0.9, world);
+      const hip = W[12].set(0, hipY + (sk ? -0.05 : 0.02), 0).add(rotY(W[13], 0.24, 0, sk ? 0.0 : 0.03, tw * 0.35));
+      this._orient(blade, i, hip, sk ? W[13].set(0.1, -1, 0.45) : W[13].set(0.05, -1, 0.1), fwdH, 0.9, world);
     }
 
     // --- bow at left hand: upright and canted while shooting, hanging along the arm when relaxed
@@ -519,6 +542,7 @@ export class ArcherRenderer {
       // first person: the view model draws arms and bow; looking down you still see your legs
       for (const k of FP_HIDDEN) this.boxes.setMatrixAt(base + k, ZERO);
       for (const m of [this.bows, this.knives, this.quivers, this.handArrows]) m.setMatrixAt(i, ZERO);
+      this._noSword(i);
     }
 
     // hit flash colouring

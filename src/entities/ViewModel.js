@@ -2,6 +2,7 @@
 // top of the world (depth cleared) so they never clip into trees. Everything is positioned in
 // camera space: +x right, +y up, -z forward.
 import * as THREE from 'three';
+import { swordGeometry, weaponMaterial } from '../story/weapons.js';
 import { CONFIG } from '../config.js';
 import { clamp, lerp } from '../core/utils.js';
 import { bowGeometry } from './ArcherRenderer.js';
@@ -90,6 +91,17 @@ export class ViewModel {
     mesh.position.addVectors(a, b).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(_y, _d.multiplyScalar(1 / Math.max(len, 1e-5)));
     mesh.scale.set(w, len, w);
+  }
+
+  // Story mode: a sword instead of the knife (null puts the knife back).
+  setMelee(kind) {
+    if (kind === this.swordKind) return;
+    if (!this.bladeGeo) this.bladeGeo = this.knife.geometry;
+    if (!this.bladeMat) this.bladeMat = this.knife.material;
+    this.swordKind = kind || null;
+    this.knife.geometry = kind ? swordGeometry(kind) : this.bladeGeo;
+    this.knife.material = kind ? weaponMaterial(kind) : this.bladeMat;
+    this.knife.scale.setScalar(kind ? 0.72 : 1.05);
   }
 
   // Christmas map: the knife in your hand is a candy cane.
@@ -218,7 +230,16 @@ export class ViewModel {
       hand.lerp(new THREE.Vector3(-0.02 + Math.cos(w) * 0.06, -0.3 + Math.sin(w) * 0.04, -0.36), bb);
     }
     // knife: wind up low at the right, drive it to the centre, draw it back
-    if (kb > 0.01 || stabbing) {
+    if ((kb > 0.01 || stabbing) && this.swordKind) {
+      // sword: raised at the right, swept across and down to the left, then brought back
+      const wind = new THREE.Vector3(0.3, -0.12, -0.34), out = new THREE.Vector3(-0.22, -0.34, -0.5);
+      const sweep = su < 0.25 ? 0 : su < 0.5 ? ease((su - 0.25) / 0.25) : 1 - ease((su - 0.5) / 0.5);
+      hand.lerp(wind.clone().lerp(out, sweep).add(off), kb);
+      this.knife.visible = true;
+      this.knife.position.copy(hand);
+      _d.set(0.15, 0.9, -0.35).lerp(_b.set(-0.85, -0.1, -0.5), sweep).normalize();
+      this.knife.quaternion.setFromUnitVectors(NEG_Z, _d);
+    } else if (kb > 0.01 || stabbing) {
       const wind = new THREE.Vector3(0.2, -0.3, -0.34), out = new THREE.Vector3(0.03, -0.09, -0.56);
       const thrust = su < 0.3 ? 0 : su < 0.5 ? ease((su - 0.3) / 0.2) : 1 - ease((su - 0.5) / 0.5);
       const kp = wind.clone().lerp(out, thrust).add(off);

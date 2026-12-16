@@ -2,7 +2,7 @@
 import { Game } from '../src/core/Game.js';
 import { encodeSnapshot, vec3, SNAP_RATE } from '../src/net/protocol.js';
 import { CONFIG } from '../src/config.js';
-import { cleanMapId } from '../src/world/maps.js';
+import { cleanPublicMapId } from '../src/world/maps.js';
 
 export class Room {
   constructor({ id, name, mode, difficulty, friendlyFire, isPublic, persistent = false, ownerIp = null, layout = null, party = false, map = 'classic' }) {
@@ -12,7 +12,7 @@ export class Room {
     this.persistent = persistent;
     this.ownerIp = ownerIp;
     this.party = party;
-    this.opts = { mode, difficulty, friendlyFire: !!friendlyFire, layout: Game.normaliseLayout(layout), map: cleanMapId(map) };
+    this.opts = { mode, difficulty, friendlyFire: !!friendlyFire, layout: Game.normaliseLayout(layout), map: cleanPublicMapId(map) };
     if (this.opts.layout.type === 'ffa') this.opts.mode = 'tdm';
     this.game = new Game(null, { headless: true });
     this.game.startMatch(this.opts);

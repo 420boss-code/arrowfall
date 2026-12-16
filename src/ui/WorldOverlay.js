@@ -86,6 +86,7 @@ export class WorldOverlay {
     }
     ctx.globalAlpha = 1;
 
+    if (g.story) g.story.drawOverlay(ctx, this);
     // floating damage numbers
     for (let k = this.numbers.length - 1; k >= 0; k--) {
       const n = this.numbers[k];

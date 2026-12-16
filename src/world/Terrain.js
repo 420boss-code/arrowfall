@@ -5,6 +5,8 @@ import { makeNoise2D, smoothstep, clamp, lerp, mulberry32 } from '../core/utils.
 import { addWind, WORLD_UNIFORMS } from './foliage.js';
 import { mapProfile } from './maps.js';
 import { crossQuadGeometry, grassTexture, flowerTexture, groundTexture, snowTexture } from './pixelArt.js';
+import { openness, extraHeight, GRASS_PATCHES, bareGround } from '../story/world.js';
+import { paintGround } from '../story/ground.js';
 const WHITE = new THREE.Color(1, 1, 1);
 
 
@@ -14,6 +16,7 @@ export class Terrain {
     const M = this.M = this.profile.M;
     this.look = this.profile.seasonLook;        // the season's palette and light
     this.snowy = this.profile.season === 'winter';
+    this.story = !!this.profile.story;          // story mode's world: settlements, roads and hills
     this.grassModel = models && models.grass && models.grass[0] ? models.grass[0] : null;
     this.scene = scene;
     this.noise = makeNoise2D(M.seed);
@@ -24,24 +27,26 @@ export class Terrain {
     this.grassUniforms = WORLD_UNIFORMS; // shared wind clock (and snow switch) for grass and foliage
     if (!visual) return; // headless server: heights only
     this._buildGround();
-    if (this.look.grass && M.fieldRadius > 0) this._buildGrass(); // no grass under snow, or without a field
+    if (this.look.grass && (M.fieldRadius > 0 || this.story)) this._buildGrass(); // no grass under snow, or without a field
     this._buildSky();
     this._buildLights();
   }
 
   // 0 in the open field, 1 in the forest
   forestFactor(x, z) {
+    if (this.story) return 1 - openness(x, z);  // settlements and clearings are the "field"
     const r = Math.hypot(x, z);
     return smoothstep(this.M.fieldRadius - 1, this.M.fieldRadius + this.M.fieldEdgeSoftness, r);
   }
 
-  isField(x, z) { return x * x + z * z < this.M.fieldRadius * this.M.fieldRadius; }
+  isField(x, z) { return this.story ? openness(x, z) > 0.5 : x * x + z * z < this.M.fieldRadius * this.M.fieldRadius; }
 
   height(x, z) {
     const f = this.forestFactor(x, z);
     const n = this.noise(x / 38, z / 38) + 0.5 * this.noise(x / 14, z / 14);
     const fieldRoll = 0.25 * this.noise2(x / 22, z / 22);
     // gently raise the map edge so the boundary feels enclosed
+    if (this.story) return f * this.M.terrainAmplitude * n + (1 - f) * fieldRoll + extraHeight(x, z); // hills, lake, mountains
     const edge = Math.max(Math.abs(x), Math.abs(z));
     const rim = smoothstep(this.half - 25, this.half, edge) * 4;
     return f * this.M.terrainAmplitude * n + (1 - f) * fieldRoll + rim;
@@ -77,11 +82,38 @@ export class Terrain {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     geo.computeVertexNormals();
+    if (this.story) { this._storyGround(geo); return; }
     // blocky look: a 16-pixel tile per metre over the ground colours (brightened to make up for it)
     if (gl.texture !== 'snow') for (let i = 0; i < colours.length; i++) colours[i] = Math.min(1, colours[i] * 1.18);
     const tex = gl.texture === 'snow' ? snowTexture() : groundTexture();
     tex.repeat.set(this.M.size, this.M.size);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
+    this.ground = new THREE.Mesh(geo, mat);
+    this.ground.receiveShadow = true;
+    this.ground.matrixAutoUpdate = false;
+    this.scene.add(this.ground);
+  }
+
+  // Story mode: a painted colour map (roads, streets, fields) instead of vertex colours, with the
+  // speckle tile multiplied over it per metre.
+  _storyGround(geo) {
+    geo.deleteAttribute('color');
+    this.groundCanvas = paintGround(this);
+    const map = new THREE.CanvasTexture(this.groundCanvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.magFilter = THREE.NearestFilter;
+    map.anisotropy = 8;
+    const detail = groundTexture();
+    const mat = new THREE.MeshLambertMaterial({ map });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uDetail = { value: detail };
+      sh.uniforms.uDetailRepeat = { value: this.M.size };
+      sh.fragmentShader = 'uniform sampler2D uDetail;\nuniform float uDetailRepeat;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        diffuseColor.rgb *= texture2D(uDetail, vMapUv * uDetailRepeat).rgb;
+      `);
+    };
+    mat.customProgramCacheKey = () => 'story-ground';
     this.ground = new THREE.Mesh(geo, mat);
     this.ground.receiveShadow = true;
     this.ground.matrixAutoUpdate = false;
@@ -116,8 +148,7 @@ export class Terrain {
     const palette = this.look.grass.palette;
     for (let i = 0; i < flowerCount; i++) {
       // flowers grow in loose drifts
-      const cr = Math.sqrt(rand()) * (this.M.fieldRadius - 3), ca = rand() * Math.PI * 2;
-      const x = Math.cos(ca) * cr, z = Math.sin(ca) * cr;
+      const [x, z] = this._grassSpot(rand, this.M.fieldRadius - 3);
       p.set(x, this.height(x, z) - 0.02, z);
       q.setFromAxisAngle(up, rand() * 6.28);
       const s = (0.7 + rand() * 0.7) * 0.42;
@@ -133,7 +164,22 @@ export class Terrain {
   }
 
   // the clearing's area relative to Greenwood's 40 m one (grass and flowers keep their density)
-  _fieldArea() { return Math.min(2.4, Math.max(0.25, (this.M.fieldRadius / 40) ** 2)); }
+  _fieldArea() {
+    if (this.story) return GRASS_PATCHES.reduce((s, p) => s + (p.r * p.r - (p.ring || 0) ** 2), 0) / 1600 * 0.8;
+    return Math.min(2.4, Math.max(0.25, (this.M.fieldRadius / 40) ** 2));
+  }
+
+  // A random spot where grass grows: in the clearing, or (story mode) in one of the grass patches.
+  _grassSpot(rand, R) {
+    if (!this.story) { const r = Math.sqrt(rand()) * R, a = rand() * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, r]; }
+    if (!this._patchW) { let t = 0; this._patchW = GRASS_PATCHES.map((p) => (t += p.r * p.r - (p.ring || 0) ** 2)); }
+    const u = rand() * this._patchW[this._patchW.length - 1];
+    const p = GRASS_PATCHES[this._patchW.findIndex((w) => u <= w)];
+    const inner = (p.ring || 0) / p.r;
+    const r = Math.sqrt(inner * inner + rand() * (1 - inner * inner)) * p.r, a = rand() * Math.PI * 2;
+    const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    return [x, z, bareGround(x, z) ? Infinity : 0];
+  }
 
   _grassLayer({ rand, total, looks, tuftH, tuftW, tint, whiten = 0 }) {
     const TILE = 20, R = this.M.fieldRadius + 4;
@@ -143,10 +189,10 @@ export class Terrain {
     const g = this.look.grass;
     const col = new THREE.Color(), lush = new THREE.Color(g.lush), dry = new THREE.Color(g.dry), deep = new THREE.Color(g.deep);
     for (let i = 0; i < total; i++) {
-      const r = Math.sqrt(rand()) * R, a = rand() * Math.PI * 2;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const [x, z, r] = this._grassSpot(rand, R);
+      if (r === Infinity) continue; // a road, street or field
       // thin out towards the treeline
-      if (r > this.M.fieldRadius - 2 && rand() < (r - this.M.fieldRadius + 2) / 6) continue;
+      if (!this.story && r > this.M.fieldRadius - 2 && rand() < (r - this.M.fieldRadius + 2) / 6) continue;
       const key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
       if (!tiles.has(key)) tiles.set(key, []);
       tiles.get(key).push([x, z, rand(), rand(), rand(), rand()]);

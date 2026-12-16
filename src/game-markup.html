@@ -41,6 +41,7 @@
         <div class="logo"><span class="logoMark" aria-hidden="true">➶</span><h1>Arrowfall</h1></div>
         <p class="tag">Bows, a clearing and a forest full of shadows. Mind the trees.</p>
         <p id="whoami" class="whoami"></p>
+        <button id="btnStory" class="story big"><span class="ico">📖</span><span>Story mode<small>Eldermoor · quests, swords and a castle</small></span></button>
         <button id="btnOnline" class="online big"><span class="ico">🌐</span><span>Play online<small>Servers, parties and friends</small></span></button>
         <div class="tiles">
           <button id="btnMarket" class="tile market"><span class="ico">🛍️</span>Marketplace <span class="mkBadgeWrap">◆ <b id="mkBadge">0</b></span></button>
@@ -193,6 +194,18 @@
 
   <!-- E beside a bush: the bush model's CC-BY credit (outside #hud so it stays above the pause menu) -->
   <div id="bushCredit" role="note"><p><a href="https://poly.pizza/m/d6STyhH76Qe" target="_blank" rel="noopener">Bush</a> by <a href="https://poly.pizza/u/Jarlan%20Perez" target="_blank" rel="noopener">Jarlan Perez</a> [CC-BY] via Poly Pizza</p><small>Esc, then click a link to open it · E to close</small></div>
+  <div id="storyMenu" class="overlay menu hidden">
+    <div class="panel stTextPanel">
+      <h1>Eldermoor</h1>
+      <p>The Iron Warden holds Ravenhold, and his Grey Cloaks hold the roads. A story of one to two hours across a land 25 times the size of a battle map: a village, a walled town, a castle on a hill, bandit camps, swords to earn and a hermit with a secret.</p>
+      <p id="storySaveNote" class="note"></p>
+      <button id="btnStoryContinue" class="play hidden">Continue</button>
+      <button id="btnStoryNew" class="story">New story</button>
+      <p class="note"><kbd>E</kbd> talk and pick up · <kbd>J</kbd> journal · <kbd>M</kbd> map · <kbd>T</kbd> track a quest · <kbd>F</kbd> sword</p>
+      <button id="btnStoryBack" class="secondary">Back</button>
+    </div>
+  </div>
+
   <div id="pauseMenu" class="overlay menu hidden">
     <div class="panel">
       <h2 id="pauseTitle">Paused</h2>

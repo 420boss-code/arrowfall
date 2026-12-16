@@ -162,7 +162,7 @@ export class Projectiles {
       }
       // trees, rocks, logs
       const hit = forest.raycast(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, false);
-      if (hit && hit.t < bestT) { bestT = hit.t; kind = hit.obstacle.canopy ? 'canopy' : hit.obstacle.kind === 0 ? 'wood' : 'rock'; target = hit.obstacle; }
+      if (hit && hit.t < bestT) { bestT = hit.t; kind = hit.obstacle.canopy ? 'canopy' : hit.obstacle.kind === 0 || hit.obstacle.wood ? 'wood' : 'rock'; target = hit.obstacle; }
       // ground
       const gh = terrain.height(_b.x, _b.z);
       if (_b.y <= gh) {
@@ -216,13 +216,13 @@ export class Projectiles {
             a.dir.set(a.dir.x, 0.05, a.dir.z).normalize();
           }
           this._writeMatrix(a);
-          if (this.onImpact) this.onImpact(kind, a.pos, a.owner);
+          if (this.onImpact) this.onImpact(kind, a.pos, a.owner, target);
         }
         continue;
       }
 
       a.pos.copy(_b);
-      const lim = CONFIG.map.size / 2 + 20;
+      const lim = this.world.terrain.half + 20;
       if (a.age > AR.maxFlightTime || Math.abs(a.pos.x) > lim || Math.abs(a.pos.z) > lim || a.pos.y < -20) {
         this._release(a);
         continue;

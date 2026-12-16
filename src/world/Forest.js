@@ -6,13 +6,40 @@ import { mulberry32, segmentSphere, segmentVerticalCapsule, clamp } from '../cor
 import { mergeSimple } from './Terrain.js';
 import { pineGeometry, broadleafGeometry, trunkGeometry, bushGeometry, fernGeometry, windMaterial, addWind } from './foliage.js';
 import { mapProfile } from './maps.js';
+import { keepClear } from '../story/world.js';
 import { placeDecorations, kindParts, KINDS } from './decorations.js';
 import { fairyLightGeometry, fairyLightMaterial, LIGHT_COLOURS, radialProfile } from './christmas.js';
 
 const CELL = 5;
 
 // Obstacle kinds
-export const K_TRUNK = 0, K_SPHERE = 1, K_BUSH = 2;
+export const K_TRUNK = 0, K_SPHERE = 1, K_BUSH = 2, K_BOX = 3;
+
+// Buildings and walls (story mode): an upright box turned about y. Blocks movement, arrows and sight.
+//   { kind: K_BOX, x, z, hx, hz (half sizes), y0, y1 (bottom, top), ang, wood? }
+export function boxObstacle(x, z, hx, hz, y0, y1, ang = 0, extra = {}) {
+  return { kind: K_BOX, x, z, hx, hz, y0, y1, ang, c: Math.cos(ang), s: Math.sin(ang), r: Math.hypot(hx, hz), y: (y0 + y1) / 2, solid: true, ...extra };
+}
+// world → box space (the inverse of the turn used by decorations and buildings)
+const toLocal = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * o.c - dz * o.s, dx * o.s + dz * o.c]; };
+const toWorld = (o, lx, lz) => [o.x + lx * o.c + lz * o.s, o.z - lx * o.s + lz * o.c];
+
+// Segment against a turned box (slab test in box space). Returns t in [0, 1] or -1.
+function segmentBox(o, ax, ay, az, bx, by, bz) {
+  const [lax, laz] = toLocal(o, ax, az), [lbx, lbz] = toLocal(o, bx, bz);
+  let t0 = 0, t1 = 1;
+  const slab = (a, b, lo, hi) => {
+    const d = b - a;
+    if (Math.abs(d) < 1e-9) return a >= lo && a <= hi;
+    let u = (lo - a) / d, v = (hi - a) / d;
+    if (u > v) { const w = u; u = v; v = w; }
+    if (u > t0) t0 = u;
+    if (v < t1) t1 = v;
+    return t0 <= t1;
+  };
+  if (!slab(lax, lbx, -o.hx, o.hx) || !slab(ay, by, o.y0, o.y1) || !slab(laz, lbz, -o.hz, o.hz)) return -1;
+  return t0;
+}
 
 function flat(geo) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -39,6 +66,8 @@ export class Forest {
     this.scene = scene;
     this.terrain = terrain;
     this.rand = mulberry32(this.M.seed + 3);
+    this.keepClear = this.profile.story ? keepClear : null;
+    this.viewDistance = this.profile.viewDistance || 0; // big maps hide forest chunks beyond this
     this.half = this.M.size / 2;
     this.gridN = Math.ceil(this.M.size / CELL);
     this.grid = Array.from({ length: this.gridN * this.gridN }, () => []);
@@ -96,6 +125,7 @@ export class Forest {
           continue;
         }
         if (this._nearSpawn(x, z, 2.2)) continue;
+        if (this.keepClear && this.keepClear(x, z)) continue; // story roads and the lake
         const y = this.terrain.height(x, z);
         const pine = rand() < 0.55;
         const scale = 0.75 + rand() * 0.6;
@@ -123,6 +153,7 @@ export class Forest {
   _addBush(x, z) {
     if (Math.abs(x) > this.half - 3 || Math.abs(z) > this.half - 3) return;
     if (this._nearSpawn(x, z, 2)) return;
+    if (this.keepClear && this.keepClear(x, z)) return;
     const ff = this.terrain.forestFactor(x, z);
     if (ff < 0.4) return;
     const r = 0.7 + this.rand() * 0.8;
@@ -206,6 +237,12 @@ export class Forest {
     mesh.matrixAutoUpdate = false;
     this.scene.add(mesh);
     return mesh;
+  }
+
+  // Add obstacles after the forest is built (story mode's buildings and walls).
+  addObstacles(list) {
+    for (const o of list) this._addObstacle(o);
+    this.mark = new Uint32Array(this.obstacles.length);
   }
 
   _addObstacle(o) {
@@ -393,9 +430,11 @@ export class Forest {
       const r = 13 + rand() * 22;
       rocks.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 0.9 + rand() * 0.7 });
     }
-    for (let i = 0; i < 40; i++) {
+    const forestRocks = this.profile.story ? 220 : 40;
+    for (let i = 0; i < forestRocks; i++) {
       const x = (rand() - 0.5) * (this.M.size - 20), z = (rand() - 0.5) * (this.M.size - 20);
-      if (this.terrain.forestFactor(x, z) < 1 || this._nearSpawn(x, z, 4)) continue;
+      if (this.terrain.forestFactor(x, z) < (this.profile.story ? 0.98 : 1) || this._nearSpawn(x, z, 4)) continue;
+      if (this.keepClear && this.keepClear(x, z)) continue;
       rocks.push({ x, z, s: 0.5 + rand() * 0.9 });
     }
     for (const rk of rocks) {
@@ -442,9 +481,17 @@ export class Forest {
   updateLOD(camPos) {
     const d2 = this.F.lodDistance * this.F.lodDistance;
     const m2 = this.F.modelLodDistance * this.F.modelLodDistance;
+    const v2 = this.viewDistance ? (this.viewDistance + this.F.chunkSize) ** 2 : Infinity;
     for (const c of this.chunks) {
       const dx = c.centre.x - camPos.x, dz = c.centre.z - camPos.z;
       const dd = dx * dx + dz * dz + this.F.chunkSize * this.F.chunkSize * 0.5;
+      // big maps: whole chunks out of sight range are skipped (the fog has swallowed them anyway)
+      const inView = dd < v2;
+      if (c.inView !== inView) {
+        c.inView = inView;
+        if (!inView) for (const p of c.parts) { p.hi.visible = false; if (p.lo) p.lo.visible = false; if (p.shadow) p.shadow.visible = false; }
+      }
+      if (!inView) continue;
       const near = dd < d2 + this.F.chunkSize * this.F.chunkSize, nearModel = dd < m2 + this.F.chunkSize * this.F.chunkSize;
       for (const p of c.parts) {
         if (p.always) continue;
@@ -478,6 +525,24 @@ export class Forest {
   collideCircle(pos, radius, feetY) {
     this._query(pos.x - radius, pos.z - radius, pos.x + radius, pos.z + radius, (o) => {
       if (o.kind === K_BUSH) return;
+      if (o.kind === K_BOX) {
+        if (feetY > o.y1 - 0.35 || feetY + 1.7 < o.y0) return; // on top of it, or under an arch
+        const [lx, lz] = toLocal(o, pos.x, pos.z);
+        const qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz);
+        let dx = lx - qx, dz = lz - qz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= radius * radius) return;
+        let nx, nz;
+        if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = qx + (dx / d) * radius; nz = qz + (dz / d) * radius; }
+        else {
+          // inside: out through the nearest face
+          const px = o.hx - Math.abs(lx), pz = o.hz - Math.abs(lz);
+          if (px < pz) { nx = Math.sign(lx || 1) * (o.hx + radius); nz = lz; } else { nx = lx; nz = Math.sign(lz || 1) * (o.hz + radius); }
+        }
+        const [wx, wz] = toWorld(o, nx, nz);
+        pos.x = wx; pos.z = wz;
+        return;
+      }
       if (o.kind === K_SPHERE) {
         if (o.canopy) return;
         if (feetY > o.y + o.r * 0.6) return; // standing on / jumping over
@@ -505,6 +570,7 @@ export class Forest {
     this._query(ax, az, bx, bz, (o) => {
       let t;
       if (o.kind === K_TRUNK) t = segmentVerticalCapsule(ax, ay, az, bx, by, bz, o.x, o.z, o.y - 1, o.top, o.r);
+      else if (o.kind === K_BOX) t = segmentBox(o, ax, ay, az, bx, by, bz);
       else if (o.kind === K_BUSH) { if (!sight) return; t = segmentSphere(ax, ay, az, bx, by, bz, o.x, o.y, o.z, o.r); }
       else t = segmentSphere(ax, ay, az, bx, by, bz, o.x, o.y, o.z, o.r * (o.canopy ? 0.85 : 1));
       if (t >= 0 && t < bestT) { bestT = t; best = o; }
@@ -534,6 +600,7 @@ export class Forest {
     this._query(pos.x - maxDist, pos.z - maxDist, pos.x + maxDist, pos.z + maxDist, (o) => {
       if (o.kind === K_BUSH || o.canopy) return;
       if (o.kind === K_TRUNK && o.r < 0.18) return;
+      if (o.kind === K_BOX && o.r > 6) return; // long walls and big buildings: no sensible spot behind
       const dx = o.x - pos.x, dz = o.z - pos.z;
       const d = Math.hypot(dx, dz);
       if (d > maxDist) return;

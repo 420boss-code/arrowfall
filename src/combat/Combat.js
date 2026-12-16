@@ -129,7 +129,7 @@ export class Combat {
   stab(a) {
     if (!a.alive || a.stabCooldown > 0 || a.bandaging) return false;
     a.stabT = K.time;
-    a.stabCooldown = K.cooldown * a.mods.knifeCd;
+    a.stabCooldown = (a.melee ? a.melee.cooldown : K.cooldown) * a.mods.knifeCd; // swords (story mode) have their own
     a.stabPending = this.game.role !== 'client';
     if (a.drawing) { a.drawing = false; a.drawTime = 0; a.fullDrawHeld = 0; if (a.isPlayer) this.game.audio.stopDraw(); }
     this.game.audio.swish(a.pos, a.isPlayer);
@@ -140,8 +140,8 @@ export class Combat {
   // The archer this stab would land on: the nearest rival within reach and inside the arc in front.
   stabTarget(a) {
     const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
-    const cosArc = Math.cos((K.arc * Math.PI) / 180);
-    let best = null, bd = K.reach;
+    const cosArc = Math.cos(((a.melee ? a.melee.arc : K.arc) * Math.PI) / 180);
+    let best = null, bd = a.melee ? a.melee.reach : K.reach;
     for (const v of this.game.archers) {
       if (v === a || !v.alive || v.active === false) continue;
       if (!this.game.isEnemy(a, v) && !this.friendlyFire) continue;
@@ -168,7 +168,7 @@ export class Combat {
       const behind = (dx * vfx + dz * vfz) / l < -0.35;
       const dir = _d.set(-dx / l, 0, -dz / l);
       _o.set(v.pos.x, v.pos.y + 1.2, v.pos.z);
-      this.dealDamage(v, a, K.damage * (behind ? K.backstab : 1) * a.mods.knifeDmg * Combat.rage(a) * v.mods.dmgTaken, { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
+      this.dealDamage(v, a, (a.melee ? a.melee.damage : K.damage) * (behind ? K.backstab : 1) * a.mods.knifeDmg * Combat.rage(a) * v.mods.dmgTaken, { crit: behind, dir, kx: dir.x, kz: dir.z, knock: K.knockback, at: _o, weapon: 'knife' });
     }
   }
 

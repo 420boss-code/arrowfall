@@ -134,7 +134,9 @@ export class HUD {
 
     // pick-up prompt
     let prompt = '';
-    if (p.alive) {
+    const storyPrompt = g.story ? g.story.prompt() : '';
+    if (storyPrompt) prompt = storyPrompt;
+    else if (p.alive) {
       const n = g.projectiles.countPickupsNear(p.pos, CONFIG.archer.pickupRadius);
       const corpse = g.nearestLootableCorpse(p, CONFIG.archer.pickupRadius);
       if (p.arrows >= CONFIG.archer.maxArrows && (n || corpse)) prompt = 'Quiver full';

@@ -387,3 +387,49 @@ table.servers button.join { margin: 0; padding: 6px 14px; font-size: 14px; width
 }
 .mapInfo { margin: -2px 0 6px; font-size: 12.5px; line-height: 1.45; }
 .mapInfo b { color: var(--ink); font-weight: 700; }
+
+/* ---------------------------------------------------------------- story mode */
+#hud.story #teamCounts, #hud.story #roundInfo:empty { display: none; }
+#storyUi { position: fixed; inset: 0; pointer-events: none; z-index: 12; font-family: var(--body); color: var(--ink); }
+#stTracker { position: absolute; right: 16px; top: 150px; width: 300px; padding: 12px 14px; border-radius: 16px; background: rgba(10, 14, 22, .62); border: 1px solid rgba(255, 255, 255, .1); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+#stTracker small { display: block; font: 700 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+#stTracker b { display: block; font: 600 17px var(--display); margin: 2px 0 4px; }
+#stTracker p { margin: 0; font-size: 14px; line-height: 1.35; }
+#stTracker p span { color: var(--gold-hi); font-weight: 700; white-space: nowrap; }
+#stBanner { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .8s; }
+#stBanner.show { opacity: 1; }
+#stBanner h2 { margin: 0; font: 700 44px var(--display); color: #fff; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(0, 0, 0, .35), 0 0 26px rgba(255, 197, 61, .45); }
+#stBanner p { margin: 6px 0 0; font: 700 18px var(--body); color: var(--gold-hi); text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
+#stToasts { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stToast { padding: 7px 14px; border-radius: 99px; background: rgba(10, 14, 22, .72); border: 1px solid rgba(255, 197, 61, .35); font: 600 14px var(--body); animation: feedIn .25s ease-out; transition: opacity .6s; }
+.stToast.out { opacity: 0; }
+.stToast b { color: var(--gold-hi); }
+.stNew { font: 700 11px var(--display); text-transform: uppercase; letter-spacing: .1em; color: var(--gold); margin-right: 6px; }
+#stDialogue { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); padding: 16px 20px 14px; border-radius: 20px; background: var(--glass); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); animation: panelIn .25s ease-out; }
+#stDialogue .stWho b { font: 600 19px var(--display); color: var(--gold-hi); margin-right: 8px; }
+#stDialogue .stWho small { color: var(--muted); font-size: 13px; }
+#stDialogue p { margin: 8px 0 10px; font-size: 17px; line-height: 1.5; }
+#stDialogue .stOffer { margin: 0 0 8px; font-size: 14px; color: var(--gold-hi); }
+#stDialogue .stKeys { font-size: 12px; color: var(--muted); text-align: right; }
+#stBoss { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(520px, 80vw); text-align: center; }
+#stBoss b { font: 700 16px var(--display); color: #ffb3a8; text-shadow: 0 2px 4px rgba(0, 0, 0, .8); }
+.stBossBar { height: 12px; margin-top: 6px; border-radius: 99px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 120, 100, .5); overflow: hidden; }
+.stBossBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #8a1c24, #e0503f); border-radius: 99px; transition: width .2s; }
+#stDeath { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(60, 0, 0, .25), rgba(0, 0, 0, .7)); animation: panelIn .8s ease-out; }
+#stDeath h2 { font: 700 46px var(--display); color: #ffb3a8; margin: 0; }
+#stDeath p { color: var(--muted); }
+#storyUi .overlay { pointer-events: auto; }
+.stTextPanel { max-width: 620px; text-align: center; }
+.stTextPanel h1 { font-size: 46px; margin-bottom: 12px; }
+.stTextPanel p { font-size: 17px; line-height: 1.6; color: var(--ink); }
+.stJournalPanel { text-align: left; }
+.stQuest { padding: 10px 14px; margin: 8px 0; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.stQuest.tracked { border-color: var(--gold); }
+.stQuest h3 { margin: 0 0 2px !important; font-size: 15px !important; color: var(--ink) !important; text-transform: none !important; letter-spacing: 0 !important; }
+.stQuest p { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.stQuest ol { margin: 0; padding-left: 20px; font-size: 14px; }
+.stQuest li.done { color: var(--muted); text-decoration: line-through; }
+.stQuest li.now { color: var(--gold-hi); font-weight: 700; }
+.stMapPanel { text-align: center; }
+.stMapPanel canvas { border-radius: 14px; border: 1px solid var(--line); display: block; margin: 0 auto; }
+button.story { --b1: #f0b45a; --b2: #c8762a; --b3: #7a4210; --fg: #fff; }

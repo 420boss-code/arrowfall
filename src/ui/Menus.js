@@ -1,5 +1,6 @@
 // Start, online (servers and parties), friends, settings, pause, admin and end-of-round menus.
 import { NetClient } from '../net/NetClient.js';
+import { StoryDirector } from '../story/StoryDirector.js';
 import { MAPS, mapSummary } from '../world/maps.js';
 import { segmented, MAP_LABELS, MODE_LABELS, DIFF_LABELS } from './segmented.js';
 import { escapeHtml } from '../core/utils.js';
@@ -10,7 +11,7 @@ import { DOCTRINES } from '../ai/doctrines.js';
 const $ = (id) => document.getElementById(id);
 const MODE_NAMES = { tdm: 'Team Deathmatch', kotf: 'King of the Field' };
 const DIFF_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const OVERLAYS = ['startMenu', 'serverMenu', 'pauseMenu', 'roundMenu', 'loading', 'adminMenu', 'settingsMenu', 'friendsMenu', 'marketMenu', 'skillMenu'];
+const OVERLAYS = ['storyMenu', 'startMenu', 'serverMenu', 'pauseMenu', 'roundMenu', 'loading', 'adminMenu', 'settingsMenu', 'friendsMenu', 'marketMenu', 'skillMenu'];
 const FRIENDS_KEY = 'arrowfall-friends';
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return null; }
@@ -38,7 +39,7 @@ export class Menus {
     // ---- start menu (offline)
     // every map in both map pickers, with a line spelling out its six settings
     for (const id of ['optMap', 'newMap']) {
-      $(id).innerHTML = Object.entries(MAPS).map(([k, m]) => `<option value="${k}">${escapeHtml(m.name)} – ${escapeHtml(m.blurb)}</option>`).join('');
+      $(id).innerHTML = Object.entries(MAPS).filter(([, m]) => !m.hidden).map(([k, m]) => `<option value="${k}">${escapeHtml(m.name)} – ${escapeHtml(m.blurb)}</option>`).join('');
       const info = () => { $(id + 'Info').innerHTML = `<b>${escapeHtml(MAPS[$(id).value].name)}</b> · ${escapeHtml(mapSummary($(id).value))}`; };
       $(id).addEventListener('change', info);
       this[id + 'Info'] = info;
@@ -75,6 +76,22 @@ export class Menus {
     facNote();
     this.offlineLayout.onChange = (v) => { lockModeForFfa($('optMode'), v.type === 'ffa'); facNote(); };
     $('btnOnline').addEventListener('click', () => this.showServers());
+    // story mode: continue a saved story or start a new one
+    $('btnStory').addEventListener('click', () => {
+      const save = StoryDirector.load();
+      const done = save && save.quests ? Object.values(save.quests).filter((q) => q.status === 'done').length : 0;
+      $('btnStoryContinue').classList.toggle('hidden', !save || save.done);
+      $('storySaveNote').textContent = save ? (save.done ? 'You finished the story. Start again any time.' : `Saved story: ${done} quest${done === 1 ? '' : 's'} done, ${Math.round(save.time / 60)} minutes played.`) : '';
+      this.hideAll();
+      $('storyMenu').classList.remove('hidden');
+    });
+    $('btnStoryContinue').addEventListener('click', () => { if (game.settings.fullscreen) this._fullscreen(); game.startStory({ fresh: false }); });
+    $('btnStoryNew').addEventListener('click', () => {
+      if (StoryDirector.load() && !confirm('Start a new story? Your saved story will be lost.')) return;
+      if (game.settings.fullscreen) this._fullscreen();
+      game.startStory({ fresh: true });
+    });
+    $('btnStoryBack').addEventListener('click', () => this.showStart());
     $('btnSettings').addEventListener('click', () => this.showSettings('startMenu'));
     $('btnFriends').addEventListener('click', () => this.showFriends('startMenu'));
     $('btnMarket').addEventListener('click', () => { $('mkStatus').textContent = ''; game.market.render(); this._openPanel('marketMenu', 'startMenu'); });

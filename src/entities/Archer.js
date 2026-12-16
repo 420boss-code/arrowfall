@@ -147,7 +147,7 @@ export class Archer {
     this.pos.y += this.vel.y * dt;
 
     world.forest.collideCircle(this.pos, A.radius, this.pos.y);
-    const lim = CONFIG.map.size / 2 - CONFIG.map.boundaryMargin;
+    const lim = world.terrain.half - CONFIG.map.boundaryMargin;
     this.pos.x = clamp(this.pos.x, -lim, lim);
     this.pos.z = clamp(this.pos.z, -lim, lim);
 

@@ -7,7 +7,7 @@ import { doctrineFor } from './doctrines.js';
 const AIC = CONFIG.ai;
 const FR = CONFIG.map.fieldRadius;
 
-class Squad {
+export class Squad {
   constructor(team, members, index, aggression, mode, doctrine = null) {
     this.team = team;
     this.doctrine = doctrine;
@@ -30,6 +30,15 @@ class Squad {
     const s = this.side;
     const wps = [];
     this.wpIndex = 0;
+    if (mode === 'guard') {
+      // story mode: hold a place (the squad's home), engaging whoever comes near; the director moves
+      // the home for companions that follow the player
+      const L = this.members[0];
+      this.home = this.home || { x: L.homeX ?? L.pos.x, z: L.homeZ ?? L.pos.z };
+      this.waypoints = [this.home];
+      this.holdAtEnd = true;
+      return;
+    }
     if (mode === 'ffa') {
       // lone hunters: head inwards from your own spawn, then roam towards whoever is left
       const L = this.members[0];

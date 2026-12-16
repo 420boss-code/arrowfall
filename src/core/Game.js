@@ -31,6 +31,8 @@ import { WORLD_UNIFORMS } from '../world/foliage.js';
 import { candyCaneGeometry } from '../world/christmas.js';
 import { WeatherParticles } from '../world/weather.js';
 import { PostFX } from '../world/PostFX.js';
+import { buildScenery } from '../story/scenery.js';
+import { StoryDirector } from '../story/StoryDirector.js';
 import { doctrineFor } from '../ai/doctrines.js';
 import { Market, EARN } from '../ui/Market.js';
 import { SkillTree } from '../ui/SkillTree.js';
@@ -101,7 +103,10 @@ export class Game {
     this.projectiles.bodyMatrices = this.archerRenderer.bodyMatrices;
     this.combat = new Combat(this);
     this.projectiles.onHitArcher = (arrow, archer, headshot) => this.combat.onArrowHit(arrow, archer, headshot);
-    this.projectiles.onImpact = (kind, pos) => this.audio.impact(kind, pos);
+    this.projectiles.onImpact = (kind, pos, owner, obstacle) => {
+      this.audio.impact(kind, pos);
+      if (this.story && obstacle && obstacle.storyTarget !== undefined) this.story.onTargetHit(obstacle, owner);
+    };
     this.projectiles.onNearMiss = (pos) => this.audio.whoosh(pos, 1.1, 0.35);
     this.ai = new AIManager(this);
     this.health = new Health(this, { visual: !headless });
@@ -171,6 +176,13 @@ export class Game {
     this.forest = new Forest(this.scene, this.terrain, { visual: !this.headless, models: this.treeModels, profile });
     this.world.terrain = this.terrain; // the same object Projectiles and the archers hold
     this.world.forest = this.forest;
+    // story mode: the town, village, castle and camps, with their walls in the obstacle grid
+    this.scenery = null;
+    if (profile.story && !this.headless) {
+      this.scenery = buildScenery(this.terrain);
+      this.scene.add(this.scenery.group);
+      this.forest.addObstacles(this.scenery.obstacles);
+    }
     this.worldObjects = this.scene.children.filter((o) => !before.has(o));
   }
 
@@ -339,6 +351,7 @@ export class Game {
 
   // ------------------------------------------------------------------ match flow
   startMatch(opts) {
+    if (this.story) { this.story.dispose(); this.story = null; }
     this.opts = opts;
     this.mode = opts.mode;
     this.setMap(opts.map);
@@ -363,6 +376,46 @@ export class Game {
     this.zone.visible = this.mode === 'kotf';
     this.emit({ t: 'match', m: this.mode, ff: this.combat.friendlyFire ? 1 : 0, d: opts.difficulty, lay: this.layout, map: this.mapId });
     this.startRound();
+  }
+
+  // ------------------------------------------------------------------ story mode
+  // Eldermoor: the big map, with quests, people and the bots borrowed as bandits, guards and allies.
+  async startStory({ fresh = false } = {}) {
+    if (this.story) { this.story.dispose(); this.story = null; }
+    if (fresh) StoryDirector.clearSave();
+    const save = fresh ? null : StoryDirector.load();
+    const layout = { type: 'teams', red: CONFIG.teams.size, blue: CONFIG.teams.size, bots: true };
+    this.opts = { mode: 'story', difficulty: 'normal', friendlyFire: false, layout, map: 'story' };
+    this.mode = 'story';
+    this.menus.hideAll();
+    const loading = document.getElementById('loading');
+    if (loading) { loading.querySelector('h2').textContent = 'Growing the realm of Eldermoor…'; loading.classList.remove('hidden'); }
+    await new Promise((r) => setTimeout(r, 60)); // let the loading screen paint before the heavy work
+    if (this.net) { this.net.close(); this.net = null; }
+    this.role = 'offline';
+    this.setMap('story');
+    this.combat.friendlyFire = false;
+    for (const a of this.archers) { a.name = a.botName; a.human = false; a.remote = false; a.setLoadout(null); a.stats = emptyStats(); a.melee = null; }
+    this.setLocalArcher(this.teams.blue[0]);
+    if (this.market) { this.me.setLoadout(this.kit()); this.market.matchEarned = 0; }
+    this._applyLocalOptions(this.opts);
+    this.factions = null;
+    this.applyLayout(layout);
+    // nobody else is about until the story needs them
+    for (const a of this.archers) if (a !== this.me) { a.active = false; a.alive = false; a.hp = 0; a.inLayout = false; a.ai = null; a.pos.set(0, -500, 0); }
+    this.ai.bots = []; this.ai.squads = []; this.ai.diff = CONFIG.ai.difficulties.normal;
+    this.projectiles.clearAll();
+    this.roundWins = { red: 0, blue: 0 }; this.round = 1; this.zone.visible = false;
+    this.health.resetHerbs(); this.particles.clear(); this.hud.clearDeathRecap(); this.hud.clearFeed();
+    this.roundTime = 0; this.roundOver = false; this.spottedBy = { red: {}, blue: {} };
+    this.story = new StoryDirector(this, save);
+    this.hud.show(true);
+    this.menus.hideRound();
+    if (loading) loading.classList.add('hidden');
+    this.state = 'playing';
+    this.story.begin();
+    this.input.enabled = true;
+    this.input.lock();
   }
 
   placeAtSpawns() {
@@ -456,6 +509,7 @@ export class Game {
   }
 
   quitToMenu(message) {
+    if (this.story) { this.story.dispose(); this.story = null; this.setMap('classic'); }
     if (this.net) { const n = this.net; this.net = null; n.close(); }
     this.role = 'offline';
     this.menuOpen = false;
@@ -474,6 +528,13 @@ export class Game {
   // ------------------------------------------------------------------ events and queries
   onKill(victim, killer, headshot, weapon = 'bow') {
     this.hud.killFeed(killer, victim, headshot, weapon);
+    if (this.story) {
+      this.story.onKill(victim, killer);
+      if (victim.isPlayer) { this.audio.stopDraw(); this.story.onPlayerDeath(); }
+      if (CONFIG.graphics.deathParticles && this.settings.deathParticles !== false) this.particles.death(victim, headshot, victim.isPlayer && this.player && this.player.firstPerson, killer && killer.cos ? killer.cos.fx : null);
+      if (this.market && killer === this.me && victim !== killer) this.market.earn(EARN.kill, 'takedown');
+      return;
+    }
     if (this.market && killer && killer === this.me && this.isEnemy(killer, victim)) {
       this.market.earn(EARN.kill + (weapon === 'knife' ? EARN.knifeKill : 0), weapon === 'knife' ? 'knife takedown' : 'takedown');
     }
@@ -637,6 +698,7 @@ export class Game {
   }
 
   roundInfoText() {
+    if (this.story) return '';
     const online = this.role === 'client' ? ' · online' : '';
     if (this.waiting) return `Waiting for players – ${Game.layoutLabel(this.layout)}${online}`;
     if (this.ffa) {
@@ -654,6 +716,7 @@ export class Game {
 
   // ------------------------------------------------------------------ rules (offline and server)
   _rules(dt) {
+    if (this.story) { this.waiting = false; this.story.update(dt); return; }
     this.waiting = !this.layoutReady();
     if (this.waiting) return; // not enough players yet: the clock doesn't run
     this.roundTime += dt;
@@ -785,7 +848,7 @@ export class Game {
     if (!a.alive || m.e !== a.epoch || this.state !== 'playing') return;
     const p = m.p, v = m.v;
     if (!Array.isArray(p) || !Array.isArray(v) || ![...p, ...v, m.y, m.pi, m.d].every(Number.isFinite)) return;
-    const lim = CONFIG.map.size / 2 - CONFIG.map.boundaryMargin;
+    const lim = this.terrain.half - CONFIG.map.boundaryMargin;
     const x = clamp(p[0], -lim, lim), z = clamp(p[2], -lim, lim);
     const g = this.terrain.height(x, z);
     a.pos.set(x, clamp(p[1], g - 0.5, g + 4), z);
@@ -1182,7 +1245,7 @@ export class Game {
         if (this.roundEndTimer <= 0) this._showRoundScreen();
       }
       const me = this.me;
-      if (!me.alive && (!this.player.spectating || !this.player.spectating.alive)) {
+      if (!this.story && !me.alive && (!this.player.spectating || !this.player.spectating.alive)) {
         // the archer you were watching fell: move on to the next one
         this.player.spectating = this.player.spectating ? this.spectateCycle(me, this.player.spectating, 1) : this.spectateTarget(me);
       }

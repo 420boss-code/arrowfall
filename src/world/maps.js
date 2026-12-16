@@ -31,10 +31,21 @@ export const MAPS = {
     name: 'Misty Highlands', icon: '⛰️', blurb: 'Steep wooded hills lost in fog, with crumbling ruins and campfires.',
     season: 'summer', trees: 55, decoration: 'ruins', clearing: 22, hills: 9, weather: 'fog', seed: 5309,
   },
+  // Story mode's world (not in the map picker): 1.5 km across, 25 times a battle map's area. The
+  // forest is the same recipe as Greenwood's, grown over the whole land; src/story shapes the rest.
+  story: {
+    name: 'Eldermoor', icon: '📖', blurb: 'The story-mode world.', hidden: true,
+    season: 'summer', trees: 80, decoration: 'none', clearing: 0, hills: 7, weather: 'clear', seed: 7771,
+    size: 1500, story: true, viewDistance: 290,
+    // haze thick enough in the open that forest beyond the view distance is never seen popping in
+    atmo: { fogField: 0.0068, fogForest: 0.0135 },
+  },
 };
 
 export const MAP_IDS = Object.keys(MAPS);
 export const cleanMapId = (id) => (MAPS[id] ? id : 'classic');
+// for online rooms: hidden maps (story mode's world) can't be chosen
+export const cleanPublicMapId = (id) => (MAPS[id] && !MAPS[id].hidden ? id : 'classic');
 
 // ---------------------------------------------------------------- seasons and weather
 // Colours are hex; atmosphere numbers blend between the open field and deep forest.
@@ -119,7 +130,7 @@ const hillsWord = (h) => (h < 1.5 ? 'flat' : h < 3.5 ? 'gentle slopes' : h < 6 ?
 const clearingWord = (c) => (c <= 0 ? 'no clearing' : c < 30 ? 'small clearing' : c < 50 ? 'clearing' : 'wide clearing');
 export const DECORATION_NAMES = {
   rocksLogs: 'rocks and logs', christmas: 'snowmen and fairy lights', harvest: 'hay bales, scarecrows and pumpkins',
-  stones: 'a stone circle', ruins: 'ruins and campfires',
+  stones: 'a stone circle', ruins: 'ruins and campfires', none: 'none',
 };
 // e.g. "Autumn · 60% trees · hay bales, scarecrows and pumpkins · small clearing · rolling hills · falling leaves"
 export function mapSummary(id) {
@@ -133,19 +144,25 @@ export function mapProfile(id) {
   id = cleanMapId(id);
   const p = MAPS[id];
   const season = SEASONS[p.season], weather = WEATHER[p.weather];
-  const M = { ...CONFIG.map, seed: p.seed, fieldRadius: p.clearing, fieldEdgeSoftness: p.clearing > 0 ? CONFIG.map.fieldEdgeSoftness : 0.01, terrainAmplitude: p.hills };
+  const size = p.size || CONFIG.map.size, area = (size / CONFIG.map.size) ** 2;
+  const M = {
+    ...CONFIG.map, seed: p.seed, fieldRadius: p.clearing, fieldEdgeSoftness: p.clearing > 0 ? CONFIG.map.fieldEdgeSoftness : 0.01, terrainAmplitude: p.hills,
+    size, terrainSegments: p.size ? Math.round(size / 4) : CONFIG.map.terrainSegments, // a vertex every 4 m on big maps
+  };
   const F = {
     ...CONFIG.forest,
     treeDensity: p.trees / 100,
     bushDensity: CONFIG.forest.bushDensity,
     rocksInField: p.decoration === 'rocksLogs' && p.clearing > 0 ? CONFIG.forest.rocksInField : 0,
     logsInField: p.decoration === 'rocksLogs' && p.clearing > 0 ? CONFIG.forest.logsInField : 0,
-    fernCount: Math.round(CONFIG.forest.fernCount * season.ferns),
+    fernCount: Math.round(Math.min(CONFIG.forest.fernCount * area, 60000) * season.ferns),
     ...(p.forest || {}),
   };
   const sc = { fog: 1, sun: 1, hemi: 1, ...(weather.scale || {}) };
+  sc.fog *= p.fogScale || 1;
   const atmo = { ...season.atmo };
   atmo.fogField *= sc.fog; atmo.fogForest *= sc.fog; atmo.sunField *= sc.sun; atmo.sunForest *= sc.sun; atmo.hemiField *= sc.hemi; atmo.hemiForest *= sc.hemi;
+  Object.assign(atmo, p.atmo || {});
   return {
     ...p, id, M, F,
     christmas: p.decoration === 'christmas',
